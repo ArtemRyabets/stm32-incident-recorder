@@ -65,6 +65,12 @@ void Error_Handler(void);
 #define RCC_OSC_IN_GPIO_Port GPIOF
 #define RCC_OSC_OUT_Pin GPIO_PIN_1
 #define RCC_OSC_OUT_GPIO_Port GPIOF
+#define LED_ARM_Pin GPIO_PIN_5
+#define LED_ARM_GPIO_Port GPIOA
+#define LED_ALERT_Pin GPIO_PIN_6
+#define LED_ALERT_GPIO_Port GPIOA
+#define BTN_ACTION_Pin GPIO_PIN_7
+#define BTN_ACTION_GPIO_Port GPIOA
 #define DEBUG_SWDIO_Pin GPIO_PIN_13
 #define DEBUG_SWDIO_GPIO_Port GPIOA
 #define DEBUG_SWCLK_Pin GPIO_PIN_14
