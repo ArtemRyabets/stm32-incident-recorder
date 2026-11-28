@@ -1,0 +1,17 @@
+# Артефакти збірки
+build/
+firmware/build/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+*.list
+*.su
+*.cyclo
+
+# Системні файли ОС
+.DS_Store
+Thumbs.db
