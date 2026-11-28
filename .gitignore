@@ -15,3 +15,6 @@ firmware/build/
 # Системні файли ОС
 .DS_Store
 Thumbs.db
+
+# Локальний кеш STM32CubeMX
+.mxproject
