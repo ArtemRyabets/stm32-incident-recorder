@@ -11,6 +11,7 @@ firmware/build/
 *.list
 *.su
 *.cyclo
+*.vcd
 
 # Системні файли ОС
 .DS_Store
