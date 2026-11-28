@@ -23,7 +23,8 @@
 /* USER CODE BEGIN Includes */
 
 /* USER CODE END Includes */
-
+#include <stdio.h>
+#include <string.h>
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
@@ -91,7 +92,9 @@ int main(void)
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-
+  const char *banner = "hello from STM32 (NUCLEO-C031C6)\r\n";
+  HAL_UART_Transmit(&huart2, (uint8_t *)banner, (uint16_t)strlen(banner), 100);
+  uint32_t tick_count = 0;
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -101,6 +104,14 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    char msg[64];
+    int len = snprintf(msg, sizeof(msg), "tick=%lu uptime_ms=%lu\r\n",
+                      (unsigned long)tick_count++,
+                      (unsigned long)HAL_GetTick());
+    if (len > 0) {
+      HAL_UART_Transmit(&huart2, (uint8_t *)msg, (uint16_t)len, 100);
+    }
+    HAL_Delay(1000);
   }
   /* USER CODE END 3 */
 }
