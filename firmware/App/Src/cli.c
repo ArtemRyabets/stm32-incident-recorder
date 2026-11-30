@@ -2,9 +2,12 @@
 #include <stdio.h>
 #include <string.h>
 
-static void cli_write(Cli *c, const char *s)
+static void cli_write(const Cli *c, const char *s)
 {
-  HAL_UART_Transmit(c->huart, (uint8_t *)s, (uint16_t)strlen(s), 100U);
+  if (c != NULL && c->io != NULL && c->io->write_str != NULL && s != NULL)
+  {
+    c->io->write_str(c->io->ctx, s);
+  }
 }
 
 static uint8_t parse_u32(const char *s, uint32_t *out)
@@ -27,12 +30,14 @@ static uint8_t parse_u32(const char *s, uint32_t *out)
   return 1U;
 }
 
-static void cli_print_help(Cli *c)
+static void cli_print_help(const Cli *c)
 {
   cli_write(c,
             "Commands:\r\n"
             "  help            - show commands\r\n"
             "  status          - state, thresholds, sensors\r\n"
+            "  selftest        - run hardware self-test\r\n"
+            "  diag nack       - trigger intentional I2C NACK on 0x69\r\n"
             "  arm / disarm    - toggle guard mode\r\n"
             "  ack             - acknowledge alert & re-arm\r\n"
             "  log             - dump incident ring buffer\r\n"
@@ -41,9 +46,9 @@ static void cli_print_help(Cli *c)
             "  set light <n>   - set light threshold (50..4000)\r\n");
 }
 
-static void cli_print_log(Cli *c, const Recorder *r)
+static void cli_print_log(const Cli *c, const Recorder *r)
 {
-  char out[112];
+  char out[128];
   if (r->log_count == 0U)
   {
     cli_write(c, "Log is empty.\r\n");
@@ -66,7 +71,7 @@ static void cli_print_log(Cli *c, const Recorder *r)
   }
 }
 
-static void cli_exec(Cli *c, Recorder *r,
+static void cli_exec(Cli *c, Recorder *r, uint32_t now_ms,
                      int16_t ax, int16_t ay, int16_t az, uint16_t ldr)
 {
   char out[192];
@@ -101,11 +106,25 @@ static void cli_exec(Cli *c, Recorder *r,
              "Sensors: ACC=(%d,%d,%d) dACC=%lu | LDR=%u (base=%u)\r\n"
              "Thresholds: shock=%lu | light=%u\r\n",
              rec_state_str(r->state), (unsigned int)r->total_events,
-             (unsigned long)HAL_GetTick(),
+             (unsigned long)now_ms,
              (int)ax, (int)ay, (int)az, (unsigned long)r->last_delta_acc,
              (unsigned int)ldr, (unsigned int)r->base_ldr,
              (unsigned long)r->shock_thresh, (unsigned int)r->light_thresh);
     cli_write(c, out);
+  }
+  else if (strcmp(c->buf, "selftest") == 0)
+  {
+    if (c->cb.on_selftest != NULL)
+    {
+      c->cb.on_selftest(c->cb.ctx);
+    }
+  }
+  else if (strcmp(c->buf, "diag nack") == 0)
+  {
+    if (c->cb.on_diag_nack != NULL)
+    {
+      c->cb.on_diag_nack(c->cb.ctx);
+    }
   }
   else if (strcmp(c->buf, "arm") == 0)
   {
@@ -174,34 +193,37 @@ static void cli_exec(Cli *c, Recorder *r,
   }
 }
 
-void cli_init(Cli *c, UART_HandleTypeDef *huart)
+void cli_init(Cli *c, const uart_io_t *io, const CliCallbacks *cb)
 {
+  if (c == NULL)
+  {
+    return;
+  }
   memset(c, 0, sizeof(*c));
-  c->huart = huart;
+  c->io = io;
+  if (cb != NULL)
+  {
+    c->cb = *cb;
+  }
 }
 
-void cli_poll(Cli *c, Recorder *rec,
+void cli_poll(Cli *c, Recorder *rec, uint32_t now_ms,
               int16_t ax, int16_t ay, int16_t az, uint16_t ldr)
 {
-  if (__HAL_UART_GET_FLAG(c->huart, UART_FLAG_ORE))
+  if (c == NULL || c->io == NULL || c->io->read_byte == NULL || rec == NULL)
   {
-    __HAL_UART_CLEAR_OREFLAG(c->huart);
-  }
-  if (__HAL_UART_GET_FLAG(c->huart, UART_FLAG_FE))
-  {
-    __HAL_UART_CLEAR_FEFLAG(c->huart);
+    return;
   }
 
-  while (__HAL_UART_GET_FLAG(c->huart, UART_FLAG_RXNE))
+  uint8_t ch = 0U;
+  while (c->io->read_byte(c->io->ctx, &ch) != 0)
   {
-    uint8_t ch = (uint8_t)(c->huart->Instance->RDR & 0xFFU);
-
     if (ch == '\r' || ch == '\n')
     {
       if (c->len > 0U)
       {
         cli_write(c, "\r\n");
-        cli_exec(c, rec, ax, ay, az, ldr);
+        cli_exec(c, rec, now_ms, ax, ay, az, ldr);
         c->len = 0U;
       }
     }
@@ -217,8 +239,9 @@ void cli_poll(Cli *c, Recorder *rec,
     {
       if (c->len < (CLI_BUF_SIZE - 1U))
       {
+        char echo[2] = { (char)ch, '\0' };
         c->buf[c->len++] = (char)ch;
-        HAL_UART_Transmit(c->huart, &ch, 1U, 10U);
+        cli_write(c, echo);
       }
     }
   }

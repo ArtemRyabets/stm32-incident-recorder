@@ -22,7 +22,7 @@
       "id": "imu1",
       "top": 40,
       "left": 330,
-      "attrs": {}
+      "attrs": { "accelX": "0", "accelY": "0", "accelZ": "1" }
     },
     {
       "type": "wokwi-logic-analyzer",

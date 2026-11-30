@@ -8,6 +8,9 @@ endif
 
 .PHONY: image check-env build clean flash monitor
 
+check-deps:
+	docker run --rm -v "$(CURDIR):/workspace" -w /workspace $(DOCKER_USER) $(IMAGE) python3 scripts/check_deps.py
+
 image:
 	docker build -t $(IMAGE) docker/
 
