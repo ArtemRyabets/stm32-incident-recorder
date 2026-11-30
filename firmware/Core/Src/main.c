@@ -26,6 +26,7 @@
 #include "i2c_bus.h"
 #include "ssd1306.h"
 #include "recorder.h"
+#include "cli.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -127,16 +128,22 @@ int main(void)
   char line[112];
   char oled_buf[24];
   Recorder rec;
-  rec_init(&rec);
+  Cli cli;
+  uint32_t last_step_ms = 0U;
+  int16_t ax = 0, ay = 0, az = 0;
+  uint16_t ldr = 0U;
 
-  uart_print("\r\n=== STM32 Incident Recorder (FSM) ===\r\n");
+  rec_init(&rec);
+  cli_init(&cli, &huart2);
+
+  uart_print("\r\n=== STM32 Incident Recorder ===\r\n");
 
   uint8_t who = 0;
   i2c_bus_read_regs(&hi2c1, MPU6050_I2C_ADDR, MPU6050_REG_WHO_AM_I, &who, 1U);
   i2c_bus_write_reg(&hi2c1, MPU6050_I2C_ADDR, MPU6050_REG_PWR_MGMT_1, 0x00U);
   ssd1306_init(&hi2c1);
 
-  snprintf(line, sizeof(line), "[BOOT] MPU=0x%02X | State=%s | Press BTN to ARM\r\n",
+  snprintf(line, sizeof(line), "[BOOT] MPU=0x%02X | State=%s | Type 'help' or press BTN\r\n",
            who, rec_state_str(rec.state));
   uart_print(line);
 
@@ -150,73 +157,74 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    cli_poll(&cli, &rec, ax, ay, az, ldr);
+
     uint32_t now = HAL_GetTick();
-    uint8_t btn = (HAL_GPIO_ReadPin(BTN_ACTION_GPIO_Port, BTN_ACTION_Pin) == GPIO_PIN_RESET) ? 1U : 0U;
-    uint16_t ldr = read_ldr_adc();
-
-    uint8_t raw[6] = {0};
-    int16_t ax = 0, ay = 0, az = 0;
-    if (i2c_bus_read_regs(&hi2c1, MPU6050_I2C_ADDR, MPU6050_REG_ACCEL_XOUT, raw, 6U) == HAL_OK)
+    if ((now - last_step_ms) >= 200U)
     {
-      ax = (int16_t)((raw[0] << 8) | raw[1]);
-      ay = (int16_t)((raw[2] << 8) | raw[3]);
-      az = (int16_t)((raw[4] << 8) | raw[5]);
-    }
+      last_step_ms = now;
 
-    RecState prev_state = rec.state;
-    uint8_t fired = rec_step(&rec, now, ax, ay, az, ldr, btn);
+      uint8_t btn = (HAL_GPIO_ReadPin(BTN_ACTION_GPIO_Port, BTN_ACTION_Pin) == GPIO_PIN_RESET) ? 1U : 0U;
+      ldr = read_ldr_adc();
 
-    /* Управление светодиодами */
-    HAL_GPIO_WritePin(LED_ARM_GPIO_Port, LED_ARM_Pin,
-                      (rec.state != REC_STATE_DISARMED) ? GPIO_PIN_SET : GPIO_PIN_RESET);
-    if (rec.state == REC_STATE_ALERT)
-    {
-      HAL_GPIO_TogglePin(LED_ALERT_GPIO_Port, LED_ALERT_Pin);
-    }
-    else
-    {
-      HAL_GPIO_WritePin(LED_ALERT_GPIO_Port, LED_ALERT_Pin, GPIO_PIN_RESET);
-    }
+      uint8_t raw[6] = {0};
+      if (i2c_bus_read_regs(&hi2c1, MPU6050_I2C_ADDR, MPU6050_REG_ACCEL_XOUT, raw, 6U) == HAL_OK)
+      {
+        ax = (int16_t)((raw[0] << 8) | raw[1]);
+        ay = (int16_t)((raw[2] << 8) | raw[3]);
+        az = (int16_t)((raw[4] << 8) | raw[5]);
+      }
 
-    /* Логирование переходов и инцидентов в UART */
-    if (fired)
-    {
-      const RecEvent *ev = rec_get_last_event(&rec);
-      snprintf(line, sizeof(line), "[ALERT #%u] t=%lu | TRIG=%s | dACC=%lu | LDR=%u\r\n",
-               (unsigned int)ev->id, (unsigned long)ev->uptime_ms,
-               rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc,
-               (unsigned int)ev->ldr);
-      uart_print(line);
-    }
-    else if (rec.state != prev_state)
-    {
-      snprintf(line, sizeof(line), "[STATE] t=%lu -> %s (base LDR=%u)\r\n",
-               (unsigned long)now, rec_state_str(rec.state), (unsigned int)rec.base_ldr);
-      uart_print(line);
-    }
+      RecState prev_state = rec.state;
+      uint8_t fired = rec_step(&rec, now, ax, ay, az, ldr, btn);
 
-    /* Обновление OLED (перерисовываются только изменившиеся строки) */
-    snprintf(oled_buf, sizeof(oled_buf), "ST:%-8s EV:%u",
-             rec_state_str(rec.state), (unsigned int)rec.total_events);
-    ssd1306_draw_line(&hi2c1, 2U, oled_buf);
+      HAL_GPIO_WritePin(LED_ARM_GPIO_Port, LED_ARM_Pin,
+                        (rec.state != REC_STATE_DISARMED) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+      if (rec.state == REC_STATE_ALERT)
+      {
+        HAL_GPIO_TogglePin(LED_ALERT_GPIO_Port, LED_ALERT_Pin);
+      }
+      else
+      {
+        HAL_GPIO_WritePin(LED_ALERT_GPIO_Port, LED_ALERT_Pin, GPIO_PIN_RESET);
+      }
 
-    const RecEvent *last = rec_get_last_event(&rec);
-    if (last != NULL)
-    {
-      snprintf(oled_buf, sizeof(oled_buf), "LAST:%-5s #%u",
-               rec_trigger_str(last->trigger), (unsigned int)last->id);
+      if (fired)
+      {
+        const RecEvent *ev = rec_get_last_event(&rec);
+        snprintf(line, sizeof(line), "[ALERT #%u] t=%lu | TRIG=%s | dACC=%lu | LDR=%u\r\n",
+                 (unsigned int)ev->id, (unsigned long)ev->uptime_ms,
+                 rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc,
+                 (unsigned int)ev->ldr);
+        uart_print(line);
+      }
+      else if (rec.state != prev_state)
+      {
+        snprintf(line, sizeof(line), "[STATE] t=%lu -> %s (base LDR=%u)\r\n",
+                 (unsigned long)now, rec_state_str(rec.state), (unsigned int)rec.base_ldr);
+        uart_print(line);
+      }
+
+      snprintf(oled_buf, sizeof(oled_buf), "ST:%-8s EV:%u",
+               rec_state_str(rec.state), (unsigned int)rec.total_events);
+      ssd1306_draw_line(&hi2c1, 2U, oled_buf);
+
+      const RecEvent *last = rec_get_last_event(&rec);
+      if (last != NULL)
+      {
+        snprintf(oled_buf, sizeof(oled_buf), "LAST:%-5s #%u",
+                 rec_trigger_str(last->trigger), (unsigned int)last->id);
+      }
+      else
+      {
+        snprintf(oled_buf, sizeof(oled_buf), "LAST:NONE");
+      }
+      ssd1306_draw_line(&hi2c1, 4U, oled_buf);
+
+      snprintf(oled_buf, sizeof(oled_buf), "LDR:%-4u dA:%lu",
+               (unsigned int)ldr, (unsigned long)(rec.last_delta_acc / 100U));
+      ssd1306_draw_line(&hi2c1, 6U, oled_buf);
     }
-    else
-    {
-      snprintf(oled_buf, sizeof(oled_buf), "LAST:NONE");
-    }
-    ssd1306_draw_line(&hi2c1, 4U, oled_buf);
-
-    snprintf(oled_buf, sizeof(oled_buf), "LDR:%-4u dA:%lu",
-             (unsigned int)ldr, (unsigned long)(rec.last_delta_acc / 100U));
-    ssd1306_draw_line(&hi2c1, 6U, oled_buf);
-
-    HAL_Delay(200U);
   }
   /* USER CODE END 3 */
 }

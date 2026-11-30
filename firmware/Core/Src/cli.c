@@ -1,0 +1,225 @@
+#include "cli.h"
+#include <stdio.h>
+#include <string.h>
+
+static void cli_write(Cli *c, const char *s)
+{
+  HAL_UART_Transmit(c->huart, (uint8_t *)s, (uint16_t)strlen(s), 100U);
+}
+
+static uint8_t parse_u32(const char *s, uint32_t *out)
+{
+  if (s == NULL || *s < '0' || *s > '9')
+  {
+    return 0U;
+  }
+  uint32_t val = 0U;
+  while (*s >= '0' && *s <= '9')
+  {
+    val = val * 10U + (uint32_t)(*s - '0');
+    s++;
+  }
+  if (*s != '\0')
+  {
+    return 0U;
+  }
+  *out = val;
+  return 1U;
+}
+
+static void cli_print_help(Cli *c)
+{
+  cli_write(c,
+            "Commands:\r\n"
+            "  help            - show commands\r\n"
+            "  status          - state, thresholds, sensors\r\n"
+            "  arm / disarm    - toggle guard mode\r\n"
+            "  ack             - acknowledge alert & re-arm\r\n"
+            "  log             - dump incident ring buffer\r\n"
+            "  clear           - clear incident log\r\n"
+            "  set shock <n>   - set shock threshold (500..50000)\r\n"
+            "  set light <n>   - set light threshold (50..4000)\r\n");
+}
+
+static void cli_print_log(Cli *c, const Recorder *r)
+{
+  char out[112];
+  if (r->log_count == 0U)
+  {
+    cli_write(c, "Log is empty.\r\n");
+    return;
+  }
+
+  snprintf(out, sizeof(out), "=== Incident Log (%u stored / %u total) ===\r\n",
+           (unsigned int)r->log_count, (unsigned int)r->total_events);
+  cli_write(c, out);
+
+  uint8_t start = (uint8_t)((r->log_head + REC_LOG_CAPACITY - r->log_count) % REC_LOG_CAPACITY);
+  for (uint8_t i = 0U; i < r->log_count; i++)
+  {
+    const RecEvent *ev = &r->log[(start + i) % REC_LOG_CAPACITY];
+    snprintf(out, sizeof(out), "  #%u | t=%lu ms | TRIG=%-5s | dACC=%lu | LDR=%u\r\n",
+             (unsigned int)ev->id, (unsigned long)ev->uptime_ms,
+             rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc,
+             (unsigned int)ev->ldr);
+    cli_write(c, out);
+  }
+}
+
+static void cli_exec(Cli *c, Recorder *r,
+                     int16_t ax, int16_t ay, int16_t az, uint16_t ldr)
+{
+  char out[192];
+
+  while (c->len > 0U && c->buf[c->len - 1U] == ' ')
+  {
+    c->len--;
+  }
+  c->buf[c->len] = '\0';
+
+  if (c->len == 0U)
+  {
+    return;
+  }
+
+  for (uint8_t i = 0U; i < c->len; i++)
+  {
+    if (c->buf[i] >= 'A' && c->buf[i] <= 'Z')
+    {
+      c->buf[i] = (char)(c->buf[i] + ('a' - 'A'));
+    }
+  }
+
+  if (strcmp(c->buf, "help") == 0)
+  {
+    cli_print_help(c);
+  }
+  else if (strcmp(c->buf, "status") == 0)
+  {
+    snprintf(out, sizeof(out),
+             "State=%s | Events=%u | t=%lu ms\r\n"
+             "Sensors: ACC=(%d,%d,%d) dACC=%lu | LDR=%u (base=%u)\r\n"
+             "Thresholds: shock=%lu | light=%u\r\n",
+             rec_state_str(r->state), (unsigned int)r->total_events,
+             (unsigned long)HAL_GetTick(),
+             (int)ax, (int)ay, (int)az, (unsigned long)r->last_delta_acc,
+             (unsigned int)ldr, (unsigned int)r->base_ldr,
+             (unsigned long)r->shock_thresh, (unsigned int)r->light_thresh);
+    cli_write(c, out);
+  }
+  else if (strcmp(c->buf, "arm") == 0)
+  {
+    rec_arm(r, ax, ay, az, ldr);
+    snprintf(out, sizeof(out), "OK: ARMED (base LDR=%u, ACC=(%d,%d,%d))\r\n",
+             (unsigned int)ldr, (int)ax, (int)ay, (int)az);
+    cli_write(c, out);
+  }
+  else if (strcmp(c->buf, "disarm") == 0)
+  {
+    rec_disarm(r);
+    cli_write(c, "OK: DISARMED\r\n");
+  }
+  else if (strcmp(c->buf, "ack") == 0)
+  {
+    if (r->state == REC_STATE_ALERT)
+    {
+      rec_ack(r, ax, ay, az, ldr);
+      cli_write(c, "OK: ALERT acknowledged -> ARMED\r\n");
+    }
+    else
+    {
+      cli_write(c, "No active ALERT.\r\n");
+    }
+  }
+  else if (strcmp(c->buf, "log") == 0)
+  {
+    cli_print_log(c, r);
+  }
+  else if (strcmp(c->buf, "clear") == 0)
+  {
+    rec_clear_log(r);
+    cli_write(c, "OK: Log cleared.\r\n");
+  }
+  else if (strncmp(c->buf, "set shock ", 10U) == 0)
+  {
+    uint32_t val = 0U;
+    if (parse_u32(&c->buf[10], &val) && val >= 500U && val <= 50000U)
+    {
+      r->shock_thresh = val;
+      snprintf(out, sizeof(out), "OK: shock_thresh=%lu\r\n", (unsigned long)val);
+      cli_write(c, out);
+    }
+    else
+    {
+      cli_write(c, "ERR: expected 500..50000\r\n");
+    }
+  }
+  else if (strncmp(c->buf, "set light ", 10U) == 0)
+  {
+    uint32_t val = 0U;
+    if (parse_u32(&c->buf[10], &val) && val >= 50U && val <= 4000U)
+    {
+      r->light_thresh = (uint16_t)val;
+      snprintf(out, sizeof(out), "OK: light_thresh=%u\r\n", (unsigned int)val);
+      cli_write(c, out);
+    }
+    else
+    {
+      cli_write(c, "ERR: expected 50..4000\r\n");
+    }
+  }
+  else
+  {
+    cli_write(c, "Unknown command. Type 'help'.\r\n");
+  }
+}
+
+void cli_init(Cli *c, UART_HandleTypeDef *huart)
+{
+  memset(c, 0, sizeof(*c));
+  c->huart = huart;
+}
+
+void cli_poll(Cli *c, Recorder *rec,
+              int16_t ax, int16_t ay, int16_t az, uint16_t ldr)
+{
+  if (__HAL_UART_GET_FLAG(c->huart, UART_FLAG_ORE))
+  {
+    __HAL_UART_CLEAR_OREFLAG(c->huart);
+  }
+  if (__HAL_UART_GET_FLAG(c->huart, UART_FLAG_FE))
+  {
+    __HAL_UART_CLEAR_FEFLAG(c->huart);
+  }
+
+  while (__HAL_UART_GET_FLAG(c->huart, UART_FLAG_RXNE))
+  {
+    uint8_t ch = (uint8_t)(c->huart->Instance->RDR & 0xFFU);
+
+    if (ch == '\r' || ch == '\n')
+    {
+      if (c->len > 0U)
+      {
+        cli_write(c, "\r\n");
+        cli_exec(c, rec, ax, ay, az, ldr);
+        c->len = 0U;
+      }
+    }
+    else if (ch == '\b' || ch == 0x7FU)
+    {
+      if (c->len > 0U)
+      {
+        c->len--;
+        cli_write(c, "\b \b");
+      }
+    }
+    else if (ch >= 0x20U && ch <= 0x7EU)
+    {
+      if (c->len < (CLI_BUF_SIZE - 1U))
+      {
+        c->buf[c->len++] = (char)ch;
+        HAL_UART_Transmit(c->huart, &ch, 1U, 10U);
+      }
+    }
+  }
+}
