@@ -38,7 +38,9 @@
 - **Рішення:** у `Clock Configuration` джерело `HSI48 RC (48 MHz)` напряму подано на `System Clock Mux` (`SYSCLK = HCLK = PCLK = 48 MHz`), після чого помилка зникла й `USART2` отримав статус валідної конфігурації (коміт [`b7f0ea2`](https://github.com/ArtemRyabets/stm32-incident-recorder/commit/b7f0ea2)).
 
 ![Помилка Baud Rate у USART2](screenshots/err_02_baudrate_error.png)
+
 ![Налаштування System Clock Mux на 48 МГц](screenshots/err_02_fix_clock_48mhz.png)
+
 ![Валідація USART2 після виправлення тактування](screenshots/err_02_fix_usart2_ok.png)
 
 ---
