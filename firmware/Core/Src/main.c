@@ -23,6 +23,10 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include <string.h>
+#include "i2c_bus.h"
+#include "ssd1306.h"
+#include "recorder.h"
+#include "cli.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -63,15 +67,14 @@ static void MX_I2C1_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-#define SSD1306_I2C_ADDR       (0x3CU << 1)
-#define MPU6050_I2C_ADDR       (0x68U << 1)
+#define MPU6050_I2C_ADDR (0x68U << 1)
 #define MPU6050_REG_PWR_MGMT_1 0x6BU
 #define MPU6050_REG_ACCEL_XOUT 0x3BU
-#define MPU6050_REG_WHO_AM_I   0x75U
+#define MPU6050_REG_WHO_AM_I 0x75U
 
 static void uart_print(const char *str)
 {
-  HAL_UART_Transmit(&huart2, (uint8_t *)str, (uint16_t)strlen(str), 100);
+  HAL_UART_Transmit(&huart2, (uint8_t *)str, (uint16_t)strlen(str), 100U);
 }
 
 static uint16_t read_ldr_adc(void)
@@ -79,131 +82,13 @@ static uint16_t read_ldr_adc(void)
   uint16_t val = 0;
   if (HAL_ADC_Start(&hadc1) == HAL_OK)
   {
-    if (HAL_ADC_PollForConversion(&hadc1, 50) == HAL_OK)
+    if (HAL_ADC_PollForConversion(&hadc1, 50U) == HAL_OK)
     {
       val = (uint16_t)HAL_ADC_GetValue(&hadc1);
     }
     HAL_ADC_Stop(&hadc1);
   }
   return val;
-}
-
-static void i2c1_prepare(void)
-{
-  if (hi2c1.Instance->ISR & (I2C_ISR_BUSY | I2C_ISR_TXIS))
-  {
-    CLEAR_BIT(hi2c1.Instance->CR1, I2C_CR1_PE);
-    for (volatile int i = 0; i < 20; i++)
-    {
-      __NOP();
-    }
-    SET_BIT(hi2c1.Instance->CR1, I2C_CR1_PE);
-  }
-}
-
-static void delay_i2c_byte(void)
-{
-  for (volatile uint32_t i = 0; i < 1500U; i++)
-  {
-    __NOP();
-  }
-}
-
-static HAL_StatusTypeDef i2c1_write(uint16_t dev_addr, const uint8_t *buf, uint16_t len)
-{
-  if (len == 0U || len > 255U)
-  {
-    return HAL_ERROR;
-  }
-
-  i2c1_prepare();
-  hi2c1.Instance->ICR = I2C_ICR_STOPCF | I2C_ICR_NACKCF;
-  hi2c1.Instance->CR2 = ((uint32_t)dev_addr & I2C_CR2_SADD)
-                      | ((uint32_t)len << I2C_CR2_NBYTES_Pos)
-                      | I2C_CR2_AUTOEND
-                      | I2C_CR2_START;
-
-  uint32_t t0 = HAL_GetTick();
-  for (uint16_t i = 0; i < len; i++)
-  {
-    while ((hi2c1.Instance->ISR & (I2C_ISR_TXIS | I2C_ISR_NACKF)) == 0U)
-    {
-      if ((HAL_GetTick() - t0) > 100U)
-      {
-        return HAL_TIMEOUT;
-      }
-    }
-    if (hi2c1.Instance->ISR & I2C_ISR_NACKF)
-    {
-      hi2c1.Instance->ICR = I2C_ICR_NACKCF | I2C_ICR_STOPCF;
-      return HAL_ERROR;
-    }
-    hi2c1.Instance->TXDR = buf[i];
-    delay_i2c_byte();
-  }
-
-  while ((hi2c1.Instance->ISR & I2C_ISR_STOPF) == 0U)
-  {
-    if ((HAL_GetTick() - t0) > 100U)
-    {
-      return HAL_TIMEOUT;
-    }
-  }
-  hi2c1.Instance->ICR = I2C_ICR_STOPCF;
-  return HAL_OK;
-}
-
-static HAL_StatusTypeDef mpu_write_reg(uint8_t reg, uint8_t val)
-{
-  uint8_t buf[2] = { reg, val };
-  return i2c1_write(MPU6050_I2C_ADDR, buf, 2);
-}
-
-static HAL_StatusTypeDef mpu_read_regs(uint8_t reg, uint8_t *dst, uint16_t len)
-{
-  HAL_StatusTypeDef st = i2c1_write(MPU6050_I2C_ADDR, &reg, 1);
-  if (st != HAL_OK)
-  {
-    return st;
-  }
-  i2c1_prepare();
-  return HAL_I2C_Master_Receive(&hi2c1, MPU6050_I2C_ADDR, dst, len, 100);
-}
-
-static HAL_StatusTypeDef ssd1306_test_draw(void)
-{
-  static const uint8_t init_cmds[] = {
-    0x00,
-    0xAE,
-    0x20, 0x00,
-    0x21, 0x00, 0x7F,
-    0x22, 0x00, 0x07,
-    0x8D, 0x14,
-    0xAF
-  };
-
-  HAL_StatusTypeDef st = i2c1_write(SSD1306_I2C_ADDR, init_cmds, sizeof(init_cmds));
-  if (st != HAL_OK)
-  {
-    return st;
-  }
-
-  uint8_t chunk[17];
-  chunk[0] = 0x40;
-  for (uint8_t page = 0; page < 8; page++)
-  {
-    uint8_t pattern = (page & 1U) ? 0x0FU : 0xF0U;
-    memset(&chunk[1], pattern, 16);
-    for (uint8_t col = 0; col < 8; col++)
-    {
-      st = i2c1_write(SSD1306_I2C_ADDR, chunk, sizeof(chunk));
-      if (st != HAL_OK)
-      {
-        return st;
-      }
-    }
-  }
-  return HAL_OK;
 }
 /* USER CODE END 0 */
 
@@ -241,26 +126,28 @@ int main(void)
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
   char line[112];
-  uart_print("\r\n=== STM32 Incident Recorder: Hardware Bring-up ===\r\n");
+  char oled_buf[24];
+  Recorder rec;
+  Cli cli;
+  uint32_t last_step_ms = 0U;
+  int16_t ax = 0, ay = 0, az = 0;
+  uint16_t ldr = 0U;
 
-  i2c1_prepare();
-  HAL_StatusTypeDef st_oled = HAL_I2C_IsDeviceReady(&hi2c1, SSD1306_I2C_ADDR, 2, 50);
-  i2c1_prepare();
-  HAL_StatusTypeDef st_imu = HAL_I2C_IsDeviceReady(&hi2c1, MPU6050_I2C_ADDR, 2, 50);
-  snprintf(line, sizeof(line), "[t=%lu] I2C1 ready: OLED=%d IMU=%d\r\n",
-           (unsigned long)HAL_GetTick(), (int)st_oled, (int)st_imu);
+  rec_init(&rec);
+  cli_init(&cli, &huart2);
+
+  uart_print("\r\n=== STM32 Incident Recorder ===\r\n");
+
+  uint8_t who = 0;
+  i2c_bus_read_regs(&hi2c1, MPU6050_I2C_ADDR, MPU6050_REG_WHO_AM_I, &who, 1U);
+  i2c_bus_write_reg(&hi2c1, MPU6050_I2C_ADDR, MPU6050_REG_PWR_MGMT_1, 0x00U);
+  ssd1306_init(&hi2c1);
+
+  snprintf(line, sizeof(line), "[BOOT] MPU=0x%02X | State=%s | Type 'help' or press BTN\r\n",
+           who, rec_state_str(rec.state));
   uart_print(line);
 
-  uint8_t who_am_i = 0;
-  HAL_StatusTypeDef st_who = mpu_read_regs(MPU6050_REG_WHO_AM_I, &who_am_i, 1);
-  HAL_StatusTypeDef st_wake = mpu_write_reg(MPU6050_REG_PWR_MGMT_1, 0x00);
-  HAL_StatusTypeDef st_draw = ssd1306_test_draw();
-
-  snprintf(line, sizeof(line), "[t=%lu] WHO=0x%02X(st=%d) WAKE(st=%d) OLED(st=%d) ISR=0x%lX\r\n",
-           (unsigned long)HAL_GetTick(), who_am_i,
-           (int)st_who, (int)st_wake, (int)st_draw,
-           (unsigned long)hi2c1.Instance->ISR);
-  uart_print(line);
+  ssd1306_draw_line(&hi2c1, 0U, "INCIDENT RECORDER");
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -270,31 +157,74 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    uint8_t btn_pressed = (HAL_GPIO_ReadPin(BTN_ACTION_GPIO_Port, BTN_ACTION_Pin) == GPIO_PIN_RESET) ? 1U : 0U;
-    HAL_GPIO_TogglePin(LED_ARM_GPIO_Port, LED_ARM_Pin);
-    HAL_GPIO_WritePin(LED_ALERT_GPIO_Port, LED_ALERT_Pin, btn_pressed ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    cli_poll(&cli, &rec, ax, ay, az, ldr);
 
-    uint16_t ldr_raw = read_ldr_adc();
-
-    uint8_t raw[6] = {0};
-    int16_t ax = 0, ay = 0, az = 0;
-    HAL_StatusTypeDef st_acc = mpu_read_regs(MPU6050_REG_ACCEL_XOUT, raw, 6);
-    if (st_acc == HAL_OK)
+    uint32_t now = HAL_GetTick();
+    if ((now - last_step_ms) >= 200U)
     {
-      ax = (int16_t)((raw[0] << 8) | raw[1]);
-      ay = (int16_t)((raw[2] << 8) | raw[3]);
-      az = (int16_t)((raw[4] << 8) | raw[5]);
+      last_step_ms = now;
+
+      uint8_t btn = (HAL_GPIO_ReadPin(BTN_ACTION_GPIO_Port, BTN_ACTION_Pin) == GPIO_PIN_RESET) ? 1U : 0U;
+      ldr = read_ldr_adc();
+
+      uint8_t raw[6] = {0};
+      if (i2c_bus_read_regs(&hi2c1, MPU6050_I2C_ADDR, MPU6050_REG_ACCEL_XOUT, raw, 6U) == HAL_OK)
+      {
+        ax = (int16_t)((raw[0] << 8) | raw[1]);
+        ay = (int16_t)((raw[2] << 8) | raw[3]);
+        az = (int16_t)((raw[4] << 8) | raw[5]);
+      }
+
+      RecState prev_state = rec.state;
+      uint8_t fired = rec_step(&rec, now, ax, ay, az, ldr, btn);
+
+      HAL_GPIO_WritePin(LED_ARM_GPIO_Port, LED_ARM_Pin,
+                        (rec.state != REC_STATE_DISARMED) ? GPIO_PIN_SET : GPIO_PIN_RESET);
+      if (rec.state == REC_STATE_ALERT)
+      {
+        HAL_GPIO_TogglePin(LED_ALERT_GPIO_Port, LED_ALERT_Pin);
+      }
+      else
+      {
+        HAL_GPIO_WritePin(LED_ALERT_GPIO_Port, LED_ALERT_Pin, GPIO_PIN_RESET);
+      }
+
+      if (fired)
+      {
+        const RecEvent *ev = rec_get_last_event(&rec);
+        snprintf(line, sizeof(line), "[ALERT #%u] t=%lu | TRIG=%s | dACC=%lu | LDR=%u\r\n",
+                 (unsigned int)ev->id, (unsigned long)ev->uptime_ms,
+                 rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc,
+                 (unsigned int)ev->ldr);
+        uart_print(line);
+      }
+      else if (rec.state != prev_state)
+      {
+        snprintf(line, sizeof(line), "[STATE] t=%lu -> %s (base LDR=%u)\r\n",
+                 (unsigned long)now, rec_state_str(rec.state), (unsigned int)rec.base_ldr);
+        uart_print(line);
+      }
+
+      snprintf(oled_buf, sizeof(oled_buf), "ST:%-8s EV:%u",
+               rec_state_str(rec.state), (unsigned int)rec.total_events);
+      ssd1306_draw_line(&hi2c1, 2U, oled_buf);
+
+      const RecEvent *last = rec_get_last_event(&rec);
+      if (last != NULL)
+      {
+        snprintf(oled_buf, sizeof(oled_buf), "LAST:%-5s #%u",
+                 rec_trigger_str(last->trigger), (unsigned int)last->id);
+      }
+      else
+      {
+        snprintf(oled_buf, sizeof(oled_buf), "LAST:NONE");
+      }
+      ssd1306_draw_line(&hi2c1, 4U, oled_buf);
+
+      snprintf(oled_buf, sizeof(oled_buf), "LDR:%-4u dA:%lu",
+               (unsigned int)ldr, (unsigned long)(rec.last_delta_acc / 100U));
+      ssd1306_draw_line(&hi2c1, 6U, oled_buf);
     }
-
-    snprintf(line, sizeof(line), "t=%lu | LDR=%u | BTN=%u | ACC=(%d,%d,%d) st=%d\r\n",
-             (unsigned long)HAL_GetTick(),
-             (unsigned int)ldr_raw,
-             (unsigned int)btn_pressed,
-             (int)ax, (int)ay, (int)az,
-             (int)st_acc);
-    uart_print(line);
-
-    HAL_Delay(500);
   }
   /* USER CODE END 3 */
 }
