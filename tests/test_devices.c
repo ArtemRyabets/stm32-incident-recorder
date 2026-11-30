@@ -75,6 +75,20 @@ void test_mpu6050_raw_parsing_and_mg_conversion(void)
     mpu6050_raw_t rest = {0, 0, 16384};
     mpu6050_raw_to_mg(&rest, &mg);
     TEST_ASSERT_EQUAL_UINT32(1000U, mg.mag_mg);
+
+    /* Captured I2C1 burst read 0x3B..0x40 (i2c_selftest_decoded.txt [2337..2347]) */
+    const uint8_t captured_burst[6] = {0x00U, 0x00U, 0x00U, 0x00U, 0x40U, 0x00U};
+    mpu6050_raw_t captured_raw;
+    mpu6050_mg_t captured_mg;
+    mpu6050_parse_raw_bytes(captured_burst, &captured_raw);
+    TEST_ASSERT_EQUAL_INT16(0, captured_raw.ax);
+    TEST_ASSERT_EQUAL_INT16(0, captured_raw.ay);
+    TEST_ASSERT_EQUAL_INT16(16384, captured_raw.az);
+    mpu6050_raw_to_mg(&captured_raw, &captured_mg);
+    TEST_ASSERT_EQUAL_INT32(0, captured_mg.ax_mg);
+    TEST_ASSERT_EQUAL_INT32(0, captured_mg.ay_mg);
+    TEST_ASSERT_EQUAL_INT32(1000, captured_mg.az_mg);
+    TEST_ASSERT_EQUAL_UINT32(1000U, captured_mg.mag_mg);
 }
 
 void test_ssd1306_init_probe_and_line_cache(void)
