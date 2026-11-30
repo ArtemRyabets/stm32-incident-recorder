@@ -34,13 +34,21 @@ BUILD_DIR = build
 ######################################
 # source
 ######################################
+# User layered sources (strict -Wall -Wextra)
+USER_SOURCES = \
+Platform/Src/platform_i2c.c \
+Platform/Src/platform_io.c \
+Devices/Src/mpu6050.c \
+Devices/Src/ssd1306.c \
+Devices/Src/ldr.c \
+App/Src/recorder.c \
+App/Src/cli.c \
+App/Src/selftest.c
+
 # C sources
-C_SOURCES =  \
+C_SOURCES = \
 Core/Src/main.c \
-Core/Src/i2c_bus.c \
-Core/Src/ssd1306.c \
-Core/Src/recorder.c \
-Core/Src/cli.c \
+$(USER_SOURCES) \
 Core/Src/stm32c0xx_it.c \
 Core/Src/stm32c0xx_hal_msp.c \
 Drivers/STM32C0xx_HAL_Driver/Src/stm32c0xx_hal.c \
@@ -127,6 +135,9 @@ AS_INCLUDES =
 # C includes
 C_INCLUDES =  \
 -ICore/Inc \
+-IPlatform/Inc \
+-IDevices/Inc \
+-IApp/Inc \
 -IDrivers/STM32C0xx_HAL_Driver/Inc \
 -IDrivers/STM32C0xx_HAL_Driver/Inc/Legacy \
 -IDrivers/CMSIS/Device/ST/STM32C0xx/Include \
@@ -167,6 +178,8 @@ all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET
 #######################################
 # list of objects
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(C_SOURCES:.c=.o)))
+USER_OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(USER_SOURCES:.c=.o)))
+$(USER_OBJECTS): CFLAGS += -Wall -Wextra
 vpath %.c $(sort $(dir $(C_SOURCES)))
 # list of ASM program objects
 OBJECTS += $(addprefix $(BUILD_DIR)/,$(notdir $(ASM_SOURCES:.s=.o)))

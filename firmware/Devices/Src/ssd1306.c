@@ -1,9 +1,6 @@
 #include "ssd1306.h"
-#include "i2c_bus.h"
+#include <stddef.h>
 #include <string.h>
-
-static char line_cache[8][SSD1306_MAX_COLS + 1U];
-static uint8_t cache_valid[8];
 
 static const uint8_t glyph_digits[10][7] = {
   { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E }, /* 0 */
@@ -92,13 +89,31 @@ static const uint8_t *get_glyph(char c)
   }
 }
 
-static HAL_StatusTypeDef set_page_window(I2C_HandleTypeDef *hi2c, uint8_t page)
+static bus_status_t ssd_write(const ssd1306_t *dev, const uint8_t *buf, uint16_t len)
 {
-  uint8_t cmd[7] = { 0x00, 0x21, 0x00, 0x7F, 0x22, page, page };
-  return i2c_bus_write(hi2c, SSD1306_I2C_ADDR, cmd, sizeof(cmd));
+  if (dev == NULL || dev->bus == NULL || dev->bus->write == NULL)
+  {
+    return BUS_ERR_PARAM;
+  }
+  return dev->bus->write(dev->bus->ctx, dev->addr7, buf, len);
 }
 
-HAL_StatusTypeDef ssd1306_init(I2C_HandleTypeDef *hi2c)
+static bus_status_t set_page_window(const ssd1306_t *dev, uint8_t page)
+{
+  uint8_t cmd[7] = { 0x00, 0x21, 0x00, 0x7F, 0x22, page, page };
+  return ssd_write(dev, cmd, (uint16_t)sizeof(cmd));
+}
+
+bus_status_t ssd1306_probe(const ssd1306_t *dev)
+{
+  if (dev == NULL || dev->bus == NULL || dev->bus->probe == NULL)
+  {
+    return BUS_ERR_PARAM;
+  }
+  return dev->bus->probe(dev->bus->ctx, dev->addr7);
+}
+
+bus_status_t ssd1306_init(ssd1306_t *dev, const i2c_bus_t *bus, uint8_t addr7)
 {
   static const uint8_t init_cmds[] = {
     0x00,
@@ -110,52 +125,70 @@ HAL_StatusTypeDef ssd1306_init(I2C_HandleTypeDef *hi2c)
     0xAF
   };
 
-  memset(cache_valid, 0, sizeof(cache_valid));
-  HAL_StatusTypeDef st = i2c_bus_write(hi2c, SSD1306_I2C_ADDR, init_cmds, sizeof(init_cmds));
-  if (st != HAL_OK)
+  if (dev == NULL || bus == NULL || bus->write == NULL)
+  {
+    return BUS_ERR_PARAM;
+  }
+
+  memset(dev, 0, sizeof(*dev));
+  dev->bus = bus;
+  dev->addr7 = addr7;
+
+  bus_status_t st = ssd_write(dev, init_cmds, (uint16_t)sizeof(init_cmds));
+  if (st != BUS_OK)
   {
     return st;
   }
-  return ssd1306_clear(hi2c);
+  return ssd1306_clear(dev);
 }
 
-HAL_StatusTypeDef ssd1306_clear(I2C_HandleTypeDef *hi2c)
+bus_status_t ssd1306_clear(ssd1306_t *dev)
 {
+  if (dev == NULL)
+  {
+    return BUS_ERR_PARAM;
+  }
+
   uint8_t blank[129];
   blank[0] = 0x40;
   memset(&blank[1], 0x00, 128U);
-  memset(cache_valid, 0, sizeof(cache_valid));
+  memset(dev->cache_valid, 0, sizeof(dev->cache_valid));
 
-  for (uint8_t page = 0; page < 8U; page++)
+  for (uint8_t page = 0; page < SSD1306_PAGES; page++)
   {
-    HAL_StatusTypeDef st = set_page_window(hi2c, page);
-    if (st != HAL_OK)
+    bus_status_t st = set_page_window(dev, page);
+    if (st != BUS_OK)
     {
       return st;
     }
-    st = i2c_bus_write(hi2c, SSD1306_I2C_ADDR, blank, sizeof(blank));
-    if (st != HAL_OK)
+    st = ssd_write(dev, blank, (uint16_t)sizeof(blank));
+    if (st != BUS_OK)
     {
       return st;
     }
   }
-  return HAL_OK;
+  return BUS_OK;
 }
 
-HAL_StatusTypeDef ssd1306_draw_line(I2C_HandleTypeDef *hi2c, uint8_t page, const char *text)
+bus_status_t ssd1306_draw_line(ssd1306_t *dev, uint8_t page, const char *text)
 {
-  if (page > 7U || text == NULL)
+  if (dev == NULL || page >= SSD1306_PAGES || text == NULL)
   {
-    return HAL_ERROR;
+    return BUS_ERR_PARAM;
   }
 
   char norm[SSD1306_MAX_COLS + 1U];
-  strncpy(norm, text, SSD1306_MAX_COLS);
-  norm[SSD1306_MAX_COLS] = '\0';
-
-  if (cache_valid[page] && strcmp(line_cache[page], norm) == 0)
+  size_t len = 0U;
+  while (len < SSD1306_MAX_COLS && text[len] != '\0')
   {
-    return HAL_OK;
+    norm[len] = text[len];
+    len++;
+  }
+  norm[len] = '\0';
+
+  if (dev->cache_valid[page] != 0U && strcmp(dev->line_cache[page], norm) == 0)
+  {
+    return BUS_OK;
   }
 
   uint8_t buf[129];
@@ -172,7 +205,7 @@ HAL_StatusTypeDef ssd1306_draw_line(I2C_HandleTypeDef *hi2c, uint8_t page, const
       uint8_t mask = (uint8_t)(1U << (4U - col));
       for (uint8_t row = 0; row < 7U; row++)
       {
-        if (rows[row] & mask)
+        if ((rows[row] & mask) != 0U)
         {
           col_bits |= (uint8_t)(1U << row);
         }
@@ -181,17 +214,17 @@ HAL_StatusTypeDef ssd1306_draw_line(I2C_HandleTypeDef *hi2c, uint8_t page, const
     }
   }
 
-  HAL_StatusTypeDef st = set_page_window(hi2c, page);
-  if (st != HAL_OK)
+  bus_status_t st = set_page_window(dev, page);
+  if (st != BUS_OK)
   {
     return st;
   }
 
-  st = i2c_bus_write(hi2c, SSD1306_I2C_ADDR, buf, sizeof(buf));
-  if (st == HAL_OK)
+  st = ssd_write(dev, buf, (uint16_t)sizeof(buf));
+  if (st == BUS_OK)
   {
-    memcpy(line_cache[page], norm, sizeof(norm));
-    cache_valid[page] = 1U;
+    memcpy(dev->line_cache[page], norm, sizeof(norm));
+    dev->cache_valid[page] = 1U;
   }
   return st;
 }

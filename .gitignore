@@ -12,6 +12,9 @@ firmware/build/
 *.su
 *.cyclo
 *.vcd
+tests/build/
+*.gcov
+wokwi.vcd
 
 # Системні файли ОС
 .DS_Store

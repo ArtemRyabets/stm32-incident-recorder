@@ -47,3 +47,16 @@
 
 - [PRD — вимоги та специфікація проєкту](docs/PRD.md)
 - [Фінальний звіт і аналіз проблем](docs/REPORT.md)
+
+## Архітектура та верифікація (v2.0)
+
+* **Шари прошивки:** `Core/` → `Platform/` → `Devices/` → `App/` (ізоляція HAL перевіряється `make check-deps`).
+* **Хостові тести:** Unity v2.6.0 + `fake_bus` (`9/9 PASS`, покриття `gcov` **80.52%**).
+* **CI:** GitHub Actions (`.github/workflows/ci.yml`) — `image` → `check-deps` → `build` → `test`.
+
+### Основні команди
+```bash
+make image       # Зібрати Docker-образ із тулчейном
+make check-deps  # Перевірити відсутність HAL у Devices/ та App/
+make build       # Крос-компіляція STM32 (-Wall -Wextra для користувацького коду)
+make test        # Хостові юніт-тести (Unity) + звіт покриття gcov

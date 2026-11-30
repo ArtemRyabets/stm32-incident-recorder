@@ -1,0 +1,26 @@
+name: Firmware Build & Host Tests
+
+on:
+  push:
+    branches: [ main, "feat/**" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker toolchain image
+        run: make image
+
+      - name: Check architecture layer dependencies
+        run: make check-deps
+
+      - name: Cross-compile STM32 firmware (-Wall -Wextra)
+        run: make build
+
+      - name: Run host unit tests and gcov coverage
+        run: make test

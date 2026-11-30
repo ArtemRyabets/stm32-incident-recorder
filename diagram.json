@@ -22,7 +22,7 @@
       "id": "imu1",
       "top": 40,
       "left": 330,
-      "attrs": {}
+      "attrs": { "accelX": "0", "accelY": "0", "accelZ": "1" }
     },
     {
       "type": "wokwi-logic-analyzer",
@@ -109,6 +109,7 @@
     [ "logic1:D3", "nucleo:PA5", "green", [] ],
     [ "logic1:D4", "nucleo:PA6", "purple", [] ],
     [ "logic1:D5", "nucleo:PA7", "blue", [] ],
+    [ "logic1:D6", "nucleo:PA4", "orange", [] ],
     [ "logic1:GND", "nucleo:GND.6", "black", [] ]
   ],
   "dependencies": {}
