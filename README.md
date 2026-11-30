@@ -42,3 +42,8 @@
 ### Перевірка CLI у Wokwi Terminal
 
 ![Тестування команд USART2 CLI](docs/screenshots/05_cli_test.png)
+
+## Документація
+
+- [PRD — вимоги та специфікація проєкту](docs/PRD.md)
+- [Фінальний звіт і аналіз проблем](docs/REPORT.md)
