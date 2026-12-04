@@ -41,6 +41,7 @@ static void cli_print_help(const Cli *c)
             "  stats           - timing statistics (STAT/JIT/LOAD)\r\n"
             "  stats reset     - reset timing statistics\r\n"
             "  evt / evt clear - dump / clear event log (EVT t_us=...)\r\n"
+            "  mem             - measured stack depth (stack painting)\r\n"
             "  arm / disarm    - toggle guard mode\r\n"
             "  ack             - acknowledge alert & re-arm\r\n"
             "  log             - dump incident ring buffer\r\n"

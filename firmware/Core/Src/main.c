@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "platform_perf.h"
+#include "platform_mem.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -221,6 +222,18 @@ static uint8_t app_on_command(void *ctx, const char *cmd)
     evt_log_dump(&g_evt, &g_uart, FW_GIT_HASH);
     return 1U;
   }
+  if (strcmp(cmd, "mem") == 0)
+  {
+    /* ЛР3, §5.4: виміряна глибина стека (stack painting) і межа heap */
+    char line[112];
+    snprintf(line, sizeof(line), "MEM stack_used=%lu stack_reserved=%lu heap_used=%lu heap_reserved=%lu\r\n",
+             (unsigned long)platform_stack_used_bytes(),
+             (unsigned long)platform_stack_reserved_bytes(),
+             (unsigned long)platform_heap_used_bytes(),
+             (unsigned long)platform_heap_reserved_bytes());
+    g_uart.write_str(g_uart.ctx, line);
+    return 1U;
+  }
   if (strcmp(cmd, "evt clear") == 0)
   {
     evt_log_init(&g_evt);
@@ -261,7 +274,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+  platform_stack_paint(); /* ЛР3, §5.4: фарбування стека — до будь-яких інших викликів */
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/

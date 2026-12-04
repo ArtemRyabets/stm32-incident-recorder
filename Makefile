@@ -6,7 +6,7 @@ else
 	DOCKER_USER := --user $(shell id -u):$(shell id -g)
 endif
 
-.PHONY: image check-env build clean flash monitor test check-deps analyze-la
+.PHONY: image check-env build clean flash monitor test check-deps analyze-la mem-report
 
 VCD ?= wokwi.vcd
 
@@ -18,6 +18,9 @@ check-deps:
 
 analyze-la:
 	docker run --rm -v "$(CURDIR):/workspace" -w /workspace $(DOCKER_USER) $(IMAGE) python3 tools/analyze_probes.py $(VCD)
+
+mem-report:
+	docker run --rm -v "$(CURDIR):/workspace" -w /workspace $(DOCKER_USER) $(IMAGE) sh -c "tr -d '\r' < tools/mem_report.sh | sh"
 
 image:
 	docker build -t $(IMAGE) docker/
