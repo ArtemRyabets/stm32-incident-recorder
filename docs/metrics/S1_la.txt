@@ -1,0 +1,13 @@
+LAFILE wokwi.vcd edges D3=0 D5=0 D7=904
+LAWINDOW log=S1.log fw=3ffb3d9 from_ms=8805 to_ms=77831 (69.0 s)
+LA name=tick_width n=345 min_us=3168.9 avg_us=3174.8 max_us=3185.9
+LA name=tick_period n=344 min_us=199941.9 avg_us=199996.0 max_us=200025.1
+LA name=tick_jitter n=344 min_us=-58.1 max_us=25.1 missed=0
+LA tick_jitter_min at_ms=16797.506 jitter_us=-58.1
+LA tick_jitter_min at_ms=10797.631 jitter_us=-54.1
+LA tick_jitter_min at_ms=18997.510 jitter_us=-14.7
+LA tick_jitter_max at_ms=16997.531 jitter_us=25.1
+LA tick_jitter_max at_ms=17197.551 jitter_us=20.1
+LA tick_jitter_max at_ms=11997.657 jitter_us=15.1
+LA name=tick_long count=0 (ширина > 5 мс — тік з перемальовуванням OLED)
+LA name=btn_led n=0 missed=0
