@@ -133,7 +133,7 @@ C_DEFS =  \
 -DSTM32C031xx \
 
 FW_GIT_HASH := $(shell git -c safe.directory='*' rev-parse --short HEAD 2>/dev/null || echo unknown)
-FW_GIT_DIRTY := $(shell git -c safe.directory='*' diff --quiet HEAD -- . 2>/dev/null || echo -dirty)
+FW_GIT_DIRTY := $(shell git -c safe.directory='*' -c core.autocrlf=true diff --quiet HEAD -- . 2>/dev/null || echo -dirty)
 C_DEFS += -DFW_GIT_HASH=\"$(FW_GIT_HASH)$(FW_GIT_DIRTY)\"
 
 
