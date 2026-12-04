@@ -40,6 +40,7 @@ static void cli_print_help(const Cli *c)
             "  diag nack       - trigger intentional I2C NACK on 0x69\r\n"
             "  stats           - timing statistics (STAT/JIT/LOAD)\r\n"
             "  stats reset     - reset timing statistics\r\n"
+            "  evt / evt clear - dump / clear event log (EVT t_us=...)\r\n"
             "  arm / disarm    - toggle guard mode\r\n"
             "  ack             - acknowledge alert & re-arm\r\n"
             "  log             - dump incident ring buffer\r\n"
@@ -196,7 +197,7 @@ static void cli_exec(Cli *c, Recorder *r, uint32_t now_ms,
       cli_write(c, "ERR: expected 50..4000\r\n");
     }
   }
-  else
+  else if (c->cb.on_command == NULL || c->cb.on_command(c->cb.ctx, c->buf) == 0U)
   {
     cli_write(c, "Unknown command. Type 'help'.\r\n");
   }

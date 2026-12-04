@@ -13,6 +13,7 @@ typedef struct
   void (*on_selftest)(void *ctx);
   void (*on_diag_nack)(void *ctx);
   void (*on_stats)(void *ctx, uint8_t reset);
+  uint8_t (*on_command)(void *ctx, const char *cmd);
 } CliCallbacks;
 
 typedef struct

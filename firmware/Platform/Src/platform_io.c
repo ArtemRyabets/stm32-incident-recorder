@@ -1,5 +1,6 @@
 #include "platform_io.h"
 #include "board_pins.h"
+#include "platform_perf.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -8,9 +9,9 @@ void platform_io_init(void)
   __HAL_RCC_GPIOA_CLK_ENABLE();
 
   GPIO_InitTypeDef cfg = {0};
-  cfg.Pin   = BOARD_DBG_ADC_PIN;
-  cfg.Mode  = GPIO_MODE_OUTPUT_PP;
-  cfg.Pull  = GPIO_NOPULL;
+  cfg.Pin = BOARD_DBG_ADC_PIN;
+  cfg.Mode = GPIO_MODE_OUTPUT_PP;
+  cfg.Pull = GPIO_NOPULL;
   cfg.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(BOARD_DBG_ADC_PORT, &cfg);
   HAL_GPIO_WritePin(BOARD_DBG_ADC_PORT, BOARD_DBG_ADC_PIN, GPIO_PIN_RESET);
@@ -55,7 +56,7 @@ void platform_adc_bind(adc_if_t *adc_if, ADC_HandleTypeDef *hadc)
   {
     return;
   }
-  adc_if->ctx      = hadc;
+  adc_if->ctx = hadc;
   adc_if->read_raw = plat_adc_read_raw;
 }
 
@@ -99,7 +100,7 @@ void platform_uart_bind(uart_io_t *uart_io, UART_HandleTypeDef *huart)
   {
     return;
   }
-  uart_io->ctx       = huart;
+  uart_io->ctx = huart;
   uart_io->write_str = plat_uart_write_str;
   uart_io->read_byte = plat_uart_read_byte;
 }
@@ -118,4 +119,93 @@ uint8_t platform_btn_read(void)
 uint32_t platform_tick_ms(void)
 {
   return HAL_GetTick();
+}
+
+/* ---------------- ЛР3: мітка часу натискання кнопки (EXTI) ---------------- */
+
+#define BTN_QUIET_US 20000U
+
+static volatile uint32_t s_btn_t_press_us = 0U;
+static volatile uint32_t s_btn_last_edge_us = 0U;
+static volatile uint8_t s_btn_pending = 0U;
+static volatile uint8_t s_btn_released = 0U;
+static volatile uint32_t s_btn_edges = 0U;
+
+void platform_btn_irq_init(void)
+{
+  GPIO_InitTypeDef cfg = {0};
+  cfg.Pin = BOARD_BTN_ACTION_PIN;
+  cfg.Mode = GPIO_MODE_IT_RISING_FALLING;
+  cfg.Pull = GPIO_PULLUP;
+  cfg.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(BOARD_BTN_ACTION_PORT, &cfg);
+
+  s_btn_last_edge_us = platform_perf_now_us();
+  HAL_NVIC_SetPriority(EXTI4_15_IRQn, TICK_INT_PRIORITY, 0);
+  NVIC_EnableIRQ(EXTI4_15_IRQn);
+}
+
+void EXTI4_15_IRQHandler(void)
+{
+  uint32_t now = platform_perf_now_us();
+  uint32_t quiet = now - s_btn_last_edge_us;
+
+  if ((EXTI->FPR1 & BOARD_BTN_ACTION_PIN) != 0U) /* спад: натискання (активний LOW) */
+  {
+    EXTI->FPR1 = BOARD_BTN_ACTION_PIN;
+    s_btn_edges++;
+    if (s_btn_pending == 0U && quiet >= BTN_QUIET_US)
+    {
+      s_btn_t_press_us = now;
+      s_btn_released = 0U;
+      s_btn_pending = 1U;
+    }
+    s_btn_last_edge_us = now;
+  }
+  if ((EXTI->RPR1 & BOARD_BTN_ACTION_PIN) != 0U) /* фронт: кнопку відпущено */
+  {
+    EXTI->RPR1 = BOARD_BTN_ACTION_PIN;
+    s_btn_edges++;
+    if (s_btn_pending != 0U)
+    {
+      s_btn_released = 1U;
+    }
+    s_btn_last_edge_us = now;
+  }
+}
+
+uint8_t platform_btn_irq_peek(uint32_t *t_press_us, uint8_t *released)
+{
+  /* Три змінні змінюються в ISR: читаємо їх узгоджено в критичній секції */
+  __disable_irq();
+  uint8_t pending = s_btn_pending;
+  uint32_t t = s_btn_t_press_us;
+  uint8_t rel = s_btn_released;
+  __enable_irq();
+
+  if (pending != 0U)
+  {
+    if (t_press_us != NULL)
+    {
+      *t_press_us = t;
+    }
+    if (released != NULL)
+    {
+      *released = rel;
+    }
+  }
+  return pending;
+}
+
+void platform_btn_irq_clear(void)
+{
+  __disable_irq();
+  s_btn_pending = 0U;
+  s_btn_released = 0U;
+  __enable_irq();
+}
+
+uint32_t platform_btn_irq_edges(void)
+{
+  return s_btn_edges;
 }

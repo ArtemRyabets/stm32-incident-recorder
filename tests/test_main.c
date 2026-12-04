@@ -18,6 +18,8 @@ void test_cli_stats_command_and_rx_count(void);
 void test_perf_stat_min_avg_max_and_format(void);
 void test_perf_period_jitter_missed_and_wraparound(void);
 void test_perf_load_window_percent(void);
+void test_evt_log_dump_format_and_order(void);
+void test_evt_log_ring_overwrites_oldest(void);
 
 int main(void)
 {
@@ -38,6 +40,8 @@ int main(void)
     RUN_TEST(test_perf_stat_min_avg_max_and_format);
     RUN_TEST(test_perf_period_jitter_missed_and_wraparound);
     RUN_TEST(test_perf_load_window_percent);
+    RUN_TEST(test_evt_log_dump_format_and_order);
+    RUN_TEST(test_evt_log_ring_overwrites_oldest);
 
     return UNITY_END();
 }

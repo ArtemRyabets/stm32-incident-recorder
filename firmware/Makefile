@@ -45,7 +45,8 @@ Devices/Src/ldr.c \
 App/Src/recorder.c \
 App/Src/cli.c \
 App/Src/selftest.c \
-App/Src/perf_stats.c
+App/Src/perf_stats.c \
+App/Src/evt_log.c
 
 # C sources
 C_SOURCES = \
@@ -128,7 +129,11 @@ AS_DEFS =
 # C defines
 C_DEFS =  \
 -DUSE_HAL_DRIVER \
--DSTM32C031xx
+-DSTM32C031xx \
+
+FW_GIT_HASH := $(shell git -c safe.directory='*' rev-parse --short HEAD 2>/dev/null || echo unknown)
+FW_GIT_DIRTY := $(shell git -c safe.directory='*' diff --quiet HEAD -- . 2>/dev/null || echo -dirty)
+C_DEFS += -DFW_GIT_HASH=\"$(FW_GIT_HASH)$(FW_GIT_DIRTY)\"
 
 
 # AS includes

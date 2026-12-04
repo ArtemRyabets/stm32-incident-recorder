@@ -124,7 +124,7 @@ void test_cli_commands_callbacks_and_validation(void)
     uart_io_t io;
     Recorder r;
     Cli cli;
-    CliCallbacks cb = {NULL, stub_on_selftest, stub_on_nack, NULL};
+    CliCallbacks cb = {NULL, stub_on_selftest, stub_on_nack, NULL, NULL};
 
     g_cb_selftest_cnt = 0U;
     g_cb_nack_cnt = 0U;
@@ -153,9 +153,21 @@ void test_cli_commands_callbacks_and_validation(void)
     TEST_ASSERT_NOT_NULL(strstr(fuart.tx_buf, "Unknown command"));
 }
 
-
 static uint32_t g_cb_stats_cnt;
 static uint8_t g_cb_stats_reset;
+
+static uint32_t g_cb_cmd_cnt;
+
+static uint8_t stub_on_command(void *ctx, const char *cmd)
+{
+    (void)ctx;
+    if (strcmp(cmd, "evt") == 0)
+    {
+        g_cb_cmd_cnt++;
+        return 1U;
+    }
+    return 0U;
+}
 
 static void stub_on_stats(void *ctx, uint8_t reset)
 {
@@ -170,7 +182,7 @@ void test_cli_stats_command_and_rx_count(void)
     uart_io_t io;
     Recorder r;
     Cli cli;
-    CliCallbacks cb = {NULL, NULL, NULL, stub_on_stats};
+    CliCallbacks cb = {NULL, NULL, NULL, stub_on_stats, stub_on_command};
 
     g_cb_stats_cnt = 0U;
     g_cb_stats_reset = 0xFFU;
@@ -187,6 +199,12 @@ void test_cli_stats_command_and_rx_count(void)
     TEST_ASSERT_EQUAL_UINT32(12U, cli_poll(&cli, &r, 0U, 0, 0, 16384, 1000U));
     TEST_ASSERT_EQUAL_UINT32(2U, g_cb_stats_cnt);
     TEST_ASSERT_EQUAL_UINT8(1U, g_cb_stats_reset);
+
+    g_cb_cmd_cnt = 0U;
+    fake_uart_reset(&fuart, &io, "evt\rfoo\r");
+    (void)cli_poll(&cli, &r, 0U, 0, 0, 16384, 1000U);
+    TEST_ASSERT_EQUAL_UINT32(1U, g_cb_cmd_cnt);
+    TEST_ASSERT_NOT_NULL(strstr(fuart.tx_buf, "Unknown command"));
 
     /* Немає вхідних байтів — задача лише перевірила і нічого не зробила */
     fake_uart_reset(&fuart, &io, "");
