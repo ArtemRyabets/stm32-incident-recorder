@@ -38,6 +38,8 @@ static void cli_print_help(const Cli *c)
             "  status          - state, thresholds, sensors\r\n"
             "  selftest        - run hardware self-test\r\n"
             "  diag nack       - trigger intentional I2C NACK on 0x69\r\n"
+            "  stats           - timing statistics (STAT/JIT/LOAD)\r\n"
+            "  stats reset     - reset timing statistics\r\n"
             "  arm / disarm    - toggle guard mode\r\n"
             "  ack             - acknowledge alert & re-arm\r\n"
             "  log             - dump incident ring buffer\r\n"
@@ -126,6 +128,13 @@ static void cli_exec(Cli *c, Recorder *r, uint32_t now_ms,
       c->cb.on_diag_nack(c->cb.ctx);
     }
   }
+  else if (strcmp(c->buf, "stats") == 0 || strcmp(c->buf, "stats reset") == 0)
+  {
+    if (c->cb.on_stats != NULL)
+    {
+      c->cb.on_stats(c->cb.ctx, (c->buf[5] == ' ') ? 1U : 0U);
+    }
+  }
   else if (strcmp(c->buf, "arm") == 0)
   {
     rec_arm(r, ax, ay, az, ldr);
@@ -207,17 +216,19 @@ void cli_init(Cli *c, const uart_io_t *io, const CliCallbacks *cb)
   }
 }
 
-void cli_poll(Cli *c, Recorder *rec, uint32_t now_ms,
-              int16_t ax, int16_t ay, int16_t az, uint16_t ldr)
+uint32_t cli_poll(Cli *c, Recorder *rec, uint32_t now_ms,
+                  int16_t ax, int16_t ay, int16_t az, uint16_t ldr)
 {
   if (c == NULL || c->io == NULL || c->io->read_byte == NULL || rec == NULL)
   {
-    return;
+    return 0U;
   }
 
+  uint32_t rx_count = 0U;
   uint8_t ch = 0U;
   while (c->io->read_byte(c->io->ctx, &ch) != 0)
   {
+    rx_count++;
     if (ch == '\r' || ch == '\n')
     {
       if (c->len > 0U)
@@ -239,10 +250,11 @@ void cli_poll(Cli *c, Recorder *rec, uint32_t now_ms,
     {
       if (c->len < (CLI_BUF_SIZE - 1U))
       {
-        char echo[2] = { (char)ch, '\0' };
+        char echo[2] = {(char)ch, '\0'};
         c->buf[c->len++] = (char)ch;
         cli_write(c, echo);
       }
     }
   }
+  return rx_count;
 }

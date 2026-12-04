@@ -13,6 +13,11 @@ void test_recorder_fsm_triggers_and_debounce(void);
 void test_recorder_ring_buffer_wrap_and_clear(void);
 void test_selftest_pass_fail_and_diag_nack(void);
 void test_cli_commands_callbacks_and_validation(void);
+void test_cli_stats_command_and_rx_count(void);
+
+void test_perf_stat_min_avg_max_and_format(void);
+void test_perf_period_jitter_missed_and_wraparound(void);
+void test_perf_load_window_percent(void);
 
 int main(void)
 {
@@ -28,6 +33,11 @@ int main(void)
     RUN_TEST(test_recorder_ring_buffer_wrap_and_clear);
     RUN_TEST(test_selftest_pass_fail_and_diag_nack);
     RUN_TEST(test_cli_commands_callbacks_and_validation);
+    RUN_TEST(test_cli_stats_command_and_rx_count);
+
+    RUN_TEST(test_perf_stat_min_avg_max_and_format);
+    RUN_TEST(test_perf_period_jitter_missed_and_wraparound);
+    RUN_TEST(test_perf_load_window_percent);
 
     return UNITY_END();
 }

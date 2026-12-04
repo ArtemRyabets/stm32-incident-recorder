@@ -7,13 +7,16 @@
 
 #define CLI_BUF_SIZE 64U
 
-typedef struct {
+typedef struct
+{
   void *ctx;
   void (*on_selftest)(void *ctx);
   void (*on_diag_nack)(void *ctx);
+  void (*on_stats)(void *ctx, uint8_t reset);
 } CliCallbacks;
 
-typedef struct {
+typedef struct
+{
   const uart_io_t *io;
   CliCallbacks cb;
   char buf[CLI_BUF_SIZE];
@@ -21,7 +24,7 @@ typedef struct {
 } Cli;
 
 void cli_init(Cli *c, const uart_io_t *io, const CliCallbacks *cb);
-void cli_poll(Cli *c, Recorder *rec, uint32_t now_ms,
-              int16_t ax, int16_t ay, int16_t az, uint16_t ldr);
+uint32_t cli_poll(Cli *c, Recorder *rec, uint32_t now_ms,
+                  int16_t ax, int16_t ay, int16_t az, uint16_t ldr);
 
 #endif /* APP_CLI_H_ */

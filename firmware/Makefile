@@ -38,12 +38,14 @@ BUILD_DIR = build
 USER_SOURCES = \
 Platform/Src/platform_i2c.c \
 Platform/Src/platform_io.c \
+Platform/Src/platform_perf.c \
 Devices/Src/mpu6050.c \
 Devices/Src/ssd1306.c \
 Devices/Src/ldr.c \
 App/Src/recorder.c \
 App/Src/cli.c \
-App/Src/selftest.c
+App/Src/selftest.c \
+App/Src/perf_stats.c
 
 # C sources
 C_SOURCES = \

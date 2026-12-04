@@ -30,7 +30,9 @@
 #include "recorder.h"
 #include "cli.h"
 #include "selftest.h"
+#include "perf_stats.h"
 #include <stdio.h>
+#include "platform_perf.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -64,6 +66,19 @@ static ssd1306_t g_oled;
 static ldr_t g_ldr;
 static Recorder g_rec;
 static Cli g_cli;
+/* ЛР3: вимірювання швидкодії (методичка, §5.1; задачі T1–T8 — docs/tasks.md) */
+#define APP_TICK_PERIOD_US 200000U
+static perf_stat_t g_st_cli;      /* T1+T2: cli_poll(), лише коли прийнято байти */
+static perf_stat_t g_st_sensors;  /* T3: акселерометр + освітленість */
+static perf_stat_t g_st_rec;      /* T4: rec_step() */
+static perf_stat_t g_st_msg;      /* T6: повідомлення [ALERT]/[STATE] */
+static perf_stat_t g_st_leds;     /* T7: світлодіоди */
+static perf_stat_t g_st_oled;     /* T8: оновлення OLED */
+static perf_stat_t g_st_tick;     /* увесь тік 200 мс (T3..T8) */
+static perf_stat_t g_st_loop;     /* одна ітерація while (1) */
+static perf_stat_t g_st_overhead; /* вартість виміру: два виклики таймера поспіль */
+static perf_period_t g_per_tick;  /* джитер тіку 200 мс */
+static perf_load_t g_load;        /* завантаження CPU, вікно 1 с */
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -88,6 +103,54 @@ static void app_on_diag_nack(void *ctx)
 {
   (void)ctx;
   (void)selftest_diag_nack(&g_i2c, &g_uart, BOARD_NACK_TEST_ADDR7);
+}
+
+static void app_perf_reset(void)
+{
+  perf_stat_init(&g_st_cli, "cli");
+  perf_stat_init(&g_st_sensors, "sensors");
+  perf_stat_init(&g_st_rec, "rec");
+  perf_stat_init(&g_st_msg, "msg");
+  perf_stat_init(&g_st_leds, "leds");
+  perf_stat_init(&g_st_oled, "oled");
+  perf_stat_init(&g_st_tick, "tick");
+  perf_stat_init(&g_st_loop, "loop");
+  perf_stat_init(&g_st_overhead, "perf_overhead");
+  perf_period_init(&g_per_tick, "tick", APP_TICK_PERIOD_US);
+  perf_load_init(&g_load, 1000000U, platform_perf_now_us());
+
+  /* Вартість самого виміру (методичка, §5): два виклики таймера поспіль */
+  for (uint32_t i = 0U; i < 100U; i++)
+  {
+    uint32_t a = platform_perf_now_us();
+    uint32_t b = platform_perf_now_us();
+    perf_stat_add(&g_st_overhead, b - a);
+  }
+}
+
+static void app_on_stats(void *ctx, uint8_t reset)
+{
+  (void)ctx;
+  if (reset != 0U)
+  {
+    app_perf_reset();
+    g_uart.write_str(g_uart.ctx, "OK: stats reset\r\n");
+    return;
+  }
+
+  const perf_stat_t *stats[] = {
+      &g_st_cli, &g_st_sensors, &g_st_rec, &g_st_msg, &g_st_leds,
+      &g_st_oled, &g_st_tick, &g_st_loop, &g_st_overhead};
+  char line[112];
+  for (uint32_t i = 0U; i < (sizeof(stats) / sizeof(stats[0])); i++)
+  {
+    (void)perf_stat_format(stats[i], line, sizeof(line));
+    g_uart.write_str(g_uart.ctx, line);
+  }
+  (void)perf_period_format(&g_per_tick, line, sizeof(line));
+  g_uart.write_str(g_uart.ctx, line);
+  (void)perf_load_format(&g_load, line, sizeof(line));
+  g_uart.write_str(g_uart.ctx, line);
 }
 
 static void app_render_oled(const Recorder *r, uint16_t ldr_raw)
@@ -146,6 +209,7 @@ int main(void)
   MX_ADC1_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
+  platform_perf_init();
   platform_io_init();
   platform_i2c_bind(&g_i2c, &hi2c1);
   platform_adc_bind(&g_adc, &hadc1);
@@ -160,7 +224,7 @@ int main(void)
   (void)selftest_run(&g_mpu, &g_oled, &g_ldr, &g_uart, NULL);
 
   rec_init(&g_rec);
-  CliCallbacks cbs = {NULL, app_on_selftest, app_on_diag_nack};
+  CliCallbacks cbs = {NULL, app_on_selftest, app_on_diag_nack, app_on_stats};
   cli_init(&g_cli, &g_uart, &cbs);
 
   mpu6050_raw_t acc = {0, 0, 0};
@@ -175,6 +239,7 @@ int main(void)
            (unsigned int)mpu_id, rec_state_str(g_rec.state));
   g_uart.write_str(g_uart.ctx, boot_msg);
 
+  app_perf_reset();
   uint32_t last_sample_ms = 0U;
   uint8_t blink = 0U;
   /* USER CODE END 2 */
@@ -186,18 +251,40 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    uint32_t t_loop = platform_perf_now_us();
     uint32_t now_ms = platform_tick_ms();
-    cli_poll(&g_cli, &g_rec, now_ms, acc.ax, acc.ay, acc.az, ldr_val);
+
+    /* T1/T2: прийом байтів і команди CLI (у статистику — лише якщо були байти) */
+    uint32_t t0 = platform_perf_now_us();
+    uint32_t rx = cli_poll(&g_cli, &g_rec, now_ms, acc.ax, acc.ay, acc.az, ldr_val);
+    if (rx != 0U)
+    {
+      uint32_t dt = platform_perf_now_us() - t0;
+      perf_stat_add(&g_st_cli, dt);
+      perf_load_add_busy(&g_load, dt);
+    }
 
     if ((now_ms - last_sample_ms) >= 200U)
     {
       last_sample_ms = now_ms;
+      uint32_t t_tick = platform_perf_now_us();
+      perf_period_mark(&g_per_tick, t_tick);
+
+      /* T3: датчики */
+      t0 = t_tick;
       (void)mpu6050_read_accel_raw(&g_mpu, &acc);
       (void)ldr_read_raw(&g_ldr, &ldr_val);
+      uint32_t t1 = platform_perf_now_us();
+      perf_stat_add(&g_st_sensors, t1 - t0);
 
+      /* T4 (+T5 кнопка): автомат станів, детекція, журнал */
       RecState prev_state = g_rec.state;
       uint8_t new_ev = rec_step(&g_rec, now_ms, acc.ax, acc.ay, acc.az, ldr_val, platform_btn_read());
+      t0 = platform_perf_now_us();
+      perf_stat_add(&g_st_rec, t0 - t1);
 
+      /* T6: повідомлення */
+      uint8_t sent = 0U;
       if (new_ev != 0U)
       {
         const RecEvent *ev = rec_get_last_event(&g_rec);
@@ -208,6 +295,7 @@ int main(void)
                  rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc,
                  (unsigned int)ev->ldr);
         g_uart.write_str(g_uart.ctx, msg);
+        sent = 1U;
       }
       else if (g_rec.state != prev_state)
       {
@@ -215,14 +303,34 @@ int main(void)
         snprintf(msg, sizeof(msg), "[STATE] %s -> %s\r\n",
                  rec_state_str(prev_state), rec_state_str(g_rec.state));
         g_uart.write_str(g_uart.ctx, msg);
+        sent = 1U;
+      }
+      t1 = platform_perf_now_us();
+      if (sent != 0U)
+      {
+        perf_stat_add(&g_st_msg, t1 - t0);
       }
 
+      /* T7: світлодіоди */
       blink ^= 1U;
       uint8_t arm_led = (g_rec.state == REC_STATE_ARMED || g_rec.state == REC_STATE_ALERT) ? 1U : 0U;
       uint8_t alert_led = (g_rec.state == REC_STATE_ALERT && blink != 0U) ? 1U : 0U;
       platform_leds_set(arm_led, alert_led);
+      t0 = platform_perf_now_us();
+      perf_stat_add(&g_st_leds, t0 - t1);
+
+      /* T8: OLED */
       app_render_oled(&g_rec, ldr_val);
+      t1 = platform_perf_now_us();
+      perf_stat_add(&g_st_oled, t1 - t0);
+
+      uint32_t dt_tick = t1 - t_tick;
+      perf_stat_add(&g_st_tick, dt_tick);
+      perf_load_add_busy(&g_load, dt_tick);
     }
+
+    (void)perf_load_update(&g_load, platform_perf_now_us());
+    perf_stat_add(&g_st_loop, platform_perf_now_us() - t_loop);
   }
   /* USER CODE END 3 */
 }
