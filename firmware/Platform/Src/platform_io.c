@@ -153,8 +153,14 @@ void platform_btn_irq_init(void)
 
 void EXTI4_15_IRQHandler(void)
 {
-  uint32_t now = platform_perf_now_us();
-  uint32_t quiet = now - s_btn_last_edge_us;
+  /* Лише читання часу: стан годинника головного циклу обробник не змінює */
+  uint32_t now = platform_perf_now_us_isr();
+
+  /* Тиша з останнього фронту. Якщо мітка часу виявилась меншою за попередню
+   * (крок назад), беззнакова різниця «загорнулась» би в ~4.29e9 і відскок брязкоту
+   * зарахувався б як нове натискання — тому від'ємна різниця вважається нулем. */
+  int32_t diff = (int32_t)(now - s_btn_last_edge_us);
+  uint32_t quiet = (diff > 0) ? (uint32_t)diff : 0U;
 
   if ((EXTI->FPR1 & BOARD_BTN_ACTION_PIN) != 0U) /* спад: натискання (активний LOW) */
   {

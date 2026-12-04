@@ -122,7 +122,7 @@ uint32_t platform_perf_now_us(void)
         }
         else if ((ms == s_last_ms) && (s_last_sub > sub))
         {
-            /* У перериванні чекати не можна: у цій мілісекунді вже було пізніше
+            /* Чекати не можна: у цій мілісекунді вже було пізніше
              * читання, отже uwTick відстає — врахувати мілісекунду. */
             ms++;
             adj = 3U;
@@ -171,6 +171,34 @@ uint32_t platform_perf_now_us(void)
 
     __set_PRIMASK(primask);
     return now;
+}
+
+uint32_t platform_perf_now_us_isr(void)
+{
+    /* Мітка часу для обробника переривання. Стан монотонного годинника
+     * (s_last_*) лише читається — його змінює тільки головний цикл.
+     * Чекати виходу із захисної зони тут не можна: SysTick не виконається,
+     * поки працює обробник з тим самим пріоритетом. */
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+
+    uint32_t ms = HAL_GetTick();
+    uint32_t load = SysTick->LOAD;
+    uint32_t val = SysTick->VAL;
+    uint32_t ticks = load - val;
+    uint32_t sub = (ticks * s_mul) >> PERF_MUL_SHIFT;
+
+    if (((SCB->ICSR & SCB_ICSR_PENDSTSET_Msk) != 0U) && (val > (load / 2U)))
+    {
+        ms++;
+    }
+    else if ((ticks < s_guard_ticks) && (ms == s_last_ms) && (s_last_sub > sub))
+    {
+        ms++; /* у цій мілісекунді вже було пізніше читання циклу: uwTick відстає */
+    }
+
+    __set_PRIMASK(primask);
+    return (ms * 1000U) + sub;
 }
 
 uint32_t platform_perf_reads(void)

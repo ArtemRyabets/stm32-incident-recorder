@@ -11,35 +11,40 @@
  */
 
 /* Час виконання задачі: min / avg / max за n запусків. */
-typedef struct {
-  const char *name;
-  uint32_t count;
-  uint32_t min_us;
-  uint32_t max_us;
-  uint64_t sum_us;
+typedef struct
+{
+    const char *name;
+    uint32_t count;
+    uint32_t min_us;
+    uint32_t max_us;
+    uint64_t sum_us;
 } perf_stat_t;
 
 /* Джитер періодичної задачі: відхилення фактичного інтервалу від заданого. */
-typedef struct {
-  const char *name;
-  uint32_t period_us;
-  uint32_t prev_us;
-  uint8_t has_prev;
-  uint32_t count;      /* кількість виміряних інтервалів */
-  int32_t jit_min_us;
-  int32_t jit_max_us;
-  uint32_t missed;     /* інтервал > 2 періодів — пропущений запуск */
+typedef struct
+{
+    const char *name;
+    uint32_t period_us;
+    uint32_t prev_us;
+    uint8_t has_prev;
+    uint32_t count; /* кількість виміряних інтервалів */
+    int32_t jit_min_us;
+    int32_t jit_max_us;
+    uint32_t jit_min_at_us; /* момент (now_us) кінця інтервалу з мінімальним джитером */
+    uint32_t jit_max_at_us; /* момент (now_us) кінця інтервалу з максимальним джитером */
+    uint32_t missed;        /* інтервал > 2 періодів — пропущений запуск */
 } perf_period_t;
 
 /* Завантаження CPU у вікні фіксованої тривалості. */
-typedef struct {
-  uint32_t window_us;
-  uint32_t window_start_us;
-  uint32_t busy_us;
-  uint32_t windows;    /* кількість завершених вікон */
-  uint32_t last_pct;
-  uint32_t min_pct;
-  uint32_t max_pct;
+typedef struct
+{
+    uint32_t window_us;
+    uint32_t window_start_us;
+    uint32_t busy_us;
+    uint32_t windows; /* кількість завершених вікон */
+    uint32_t last_pct;
+    uint32_t min_pct;
+    uint32_t max_pct;
 } perf_load_t;
 
 void perf_stat_init(perf_stat_t *s, const char *name);

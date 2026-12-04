@@ -165,6 +165,11 @@ static void app_on_stats(void *ctx, uint8_t reset)
   }
   (void)perf_period_format(&g_per_tick, line, sizeof(line));
   g_uart.write_str(g_uart.ctx, line);
+  /* Моменти крайніх значень джитера — для зіставлення із записом логічного аналізатора */
+  snprintf(line, sizeof(line), "JITAT name=%s min_at_us=%lu max_at_us=%lu\r\n",
+           g_per_tick.name, (unsigned long)g_per_tick.jit_min_at_us,
+           (unsigned long)g_per_tick.jit_max_at_us);
+  g_uart.write_str(g_uart.ctx, line);
   (void)perf_load_format(&g_load, line, sizeof(line));
   g_uart.write_str(g_uart.ctx, line);
   snprintf(line, sizeof(line), "PERF source=systick reads=%lu glitches=%lu glitch_max_us=%lu glitch_isr=%lu\r\n",

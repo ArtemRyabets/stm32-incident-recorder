@@ -30,13 +30,15 @@ void test_perf_period_jitter_missed_and_wraparound(void)
     perf_period_mark(&p, 1000000U);
     TEST_ASSERT_EQUAL_UINT32(0U, p.count);
 
-    perf_period_mark(&p, 1200050U);   /* +50 мкс */
-    perf_period_mark(&p, 1399980U);   /* -70 мкс */
-    perf_period_mark(&p, 1900000U);   /* 500 мс > 2 періодів — пропуск */
+    perf_period_mark(&p, 1200050U); /* +50 мкс */
+    perf_period_mark(&p, 1399980U); /* -70 мкс */
+    perf_period_mark(&p, 1900000U); /* 500 мс > 2 періодів — пропуск */
     TEST_ASSERT_EQUAL_UINT32(3U, p.count);
     TEST_ASSERT_EQUAL_INT32(-70, p.jit_min_us);
     TEST_ASSERT_EQUAL_INT32(300020, p.jit_max_us);
     TEST_ASSERT_EQUAL_UINT32(1U, p.missed);
+    TEST_ASSERT_EQUAL_UINT32(1399980U, p.jit_min_at_us); /* момент мінімального джитера */
+    TEST_ASSERT_EQUAL_UINT32(1900000U, p.jit_max_at_us); /* момент максимального джитера */
 
     /* Перехід 32-бітного лічильника через нуль: інтервал усе одно 200 мс */
     perf_period_t w;
@@ -57,7 +59,7 @@ void test_perf_load_window_percent(void)
     perf_load_init(&l, 1000000U, 0U);
 
     perf_load_add_busy(&l, 250000U);
-    TEST_ASSERT_EQUAL_UINT8(0U, perf_load_update(&l, 999999U));   /* вікно ще не минуло */
+    TEST_ASSERT_EQUAL_UINT8(0U, perf_load_update(&l, 999999U)); /* вікно ще не минуло */
     TEST_ASSERT_EQUAL_UINT8(1U, perf_load_update(&l, 1000000U));
     TEST_ASSERT_EQUAL_UINT32(25U, l.last_pct);
 

@@ -25,6 +25,10 @@
  * попереднього значення — час лишається монотонним. Перші
  * PERF_GLITCH_LOG_SIZE збоїв зберігаються з сирими значеннями для аналізу.
  *
+ * Спільні дані: стан монотонного годинника (останнє значення) змінює лише
+ * головний цикл через platform_perf_now_us(). Обробники переривань беруть час
+ * через platform_perf_now_us_isr(), яка цей стан лише читає.
+ *
  * Результат: 32-бітний час у мікросекундах, переповнення раз на ~71.6 хв.
  * Різниця двох беззнакових значень (t1 - t0) коректна і після одного
  * переповнення — так само, як для DWT->CYCCNT.
@@ -45,7 +49,8 @@ typedef struct
 } perf_glitch_t;
 
 void platform_perf_init(void);
-uint32_t platform_perf_now_us(void);
+uint32_t platform_perf_now_us(void);        /* лише з головного циклу */
+uint32_t platform_perf_now_us_isr(void);    /* з обробників переривань: стан не змінює */
 void platform_perf_poll(void);              /* з SysTick_Handler: лише вимір фази переривання */
 uint32_t platform_perf_reads(void);         /* загальна кількість читань часу */
 uint32_t platform_perf_glitches(void);      /* скільки разів час «пішов назад» */

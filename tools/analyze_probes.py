@@ -107,6 +107,11 @@ def analyze_tick(d7):
     if jitter:
         print(f"LA name=tick_jitter n={len(jitter)} min_us={min(jitter):.1f} "
               f"max_us={max(jitter):.1f} missed={missed}")
+    # Найгірші інтервали з моментом їх кінця — для зіставлення з JITAT прошивки
+    worst = sorted(range(len(periods)), key=lambda i: periods[i])
+    for tag, idx in (("min", worst[:3]), ("max", worst[-3:][::-1])):
+        for i in idx:
+            print(f"LA tick_jitter_{tag} at_ms={rises[i + 1] / 1e6:.3f} jitter_us={jitter[i]:.1f}")
     long_w = [w for w in widths if w > 5000.0]
     print(f"LA name=tick_long count={len(long_w)} (ширина > 5 мс — тік з перемальовуванням OLED)")
 
