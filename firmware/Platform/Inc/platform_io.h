@@ -13,6 +13,12 @@ void platform_leds_set(uint8_t arm_on, uint8_t alert_on);
 uint8_t platform_btn_read(void);
 uint32_t platform_tick_ms(void);
 
+/* ЛР3, сценарії 6.2 (потік команд): лічильники прийому USART2 з моменту старту.
+ * ore — скільки разів спрацювало переповнення приймача (втрачено щонайменше
+ * по одному байту на кожне); точна кількість втрат = надіслано − rx_bytes. */
+uint32_t platform_uart_rx_bytes(void);
+uint32_t platform_uart_ore_count(void);
+
 void platform_btn_irq_init(void);
 
 uint8_t platform_btn_irq_peek(uint32_t *t_press_us, uint8_t *released);

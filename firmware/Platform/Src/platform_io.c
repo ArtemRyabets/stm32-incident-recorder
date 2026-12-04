@@ -80,6 +80,9 @@ static void plat_uart_write_str(void *ctx, const char *str)
   }
 }
 
+static uint32_t s_uart_rx_bytes = 0U; /* прийнято байтів (лише головний цикл) */
+static uint32_t s_uart_ore = 0U;      /* спрацювань переповнення приймача */
+
 static int plat_uart_read_byte(void *ctx, uint8_t *out_byte)
 {
   UART_HandleTypeDef *huart = (UART_HandleTypeDef *)ctx;
@@ -88,6 +91,10 @@ static int plat_uart_read_byte(void *ctx, uint8_t *out_byte)
     return 0;
   }
   uint32_t isr = huart->Instance->ISR;
+  if ((isr & USART_ISR_ORE) != 0U)
+  {
+    s_uart_ore++; /* попередній байт не забрали вчасно — щонайменше один байт втрачено */
+  }
   if ((isr & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE)) != 0U)
   {
     huart->Instance->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
@@ -95,9 +102,20 @@ static int plat_uart_read_byte(void *ctx, uint8_t *out_byte)
   if ((huart->Instance->ISR & USART_ISR_RXNE_RXFNE) != 0U)
   {
     *out_byte = (uint8_t)(huart->Instance->RDR & 0xFFU);
+    s_uart_rx_bytes++;
     return 1;
   }
   return 0;
+}
+
+uint32_t platform_uart_rx_bytes(void)
+{
+  return s_uart_rx_bytes;
+}
+
+uint32_t platform_uart_ore_count(void)
+{
+  return s_uart_ore;
 }
 
 void platform_uart_bind(uart_io_t *uart_io, UART_HandleTypeDef *huart)

@@ -72,7 +72,13 @@ static ldr_t g_ldr;
 static Recorder g_rec;
 static Cli g_cli;
 /* ЛР3: вимірювання швидкодії (методичка, §5.1; задачі T1–T8 — docs/tasks.md) */
-#define APP_TICK_PERIOD_US 200000U
+#define APP_TICK_PERIOD_MS_DEFAULT 200U                        /* період тіку T3..T8 (docs/tasks.md) */
+static uint32_t g_tick_period_ms = APP_TICK_PERIOD_MS_DEFAULT; /* змінюється лише для пошуку точки зламу (§6.2) */
+static uint32_t g_stats_reset_ms;                              /* момент останнього stats reset */
+static uint32_t g_uart_rx_base;                                /* лічильники USART2 на момент stats reset */
+static uint32_t g_uart_ore_base;
+static uint32_t g_mpu_err;          /* невдалих читань MPU6050 з моменту stats reset */
+static uint8_t g_fault_mpu;         /* 1 — інжекція відмови I2C увімкнена (§6.2) */
 static perf_stat_t g_st_cli;        /* T1+T2: cli_poll(), лише коли прийнято байти */
 static perf_stat_t g_st_sensors;    /* T3: акселерометр + освітленість */
 static perf_stat_t g_st_rec;        /* T4: rec_step() */
@@ -132,7 +138,11 @@ static void app_perf_reset(void)
   perf_stat_init(&g_st_btn_led, "btn_led");
   g_btn_accepted = 0U;
   g_btn_missed = 0U;
-  perf_period_init(&g_per_tick, "tick", APP_TICK_PERIOD_US);
+  perf_period_init(&g_per_tick, "tick", g_tick_period_ms * 1000U);
+  g_stats_reset_ms = platform_tick_ms();
+  g_uart_rx_base = platform_uart_rx_bytes();
+  g_uart_ore_base = platform_uart_ore_count();
+  g_mpu_err = 0U;
   perf_load_init(&g_load, 1000000U, platform_perf_now_us());
 
   /* Вартість самого виміру (методичка, §5): два виклики таймера поспіль */
@@ -154,11 +164,18 @@ static void app_on_stats(void *ctx, uint8_t reset)
     return;
   }
 
+  char line[112];
+  /* Перший рядок — умови прогону: збірка, тривалість, період тіку, інжекція відмови (§5.2, §6.3) */
+  snprintf(line, sizeof(line), "RUN fw=%s t_ms=%lu since_reset_ms=%lu period_ms=%lu fault_mpu=%u\r\n",
+           FW_GIT_HASH, (unsigned long)platform_tick_ms(),
+           (unsigned long)(platform_tick_ms() - g_stats_reset_ms),
+           (unsigned long)g_tick_period_ms, (unsigned)g_fault_mpu);
+  g_uart.write_str(g_uart.ctx, line);
+
   const perf_stat_t *stats[] = {
       &g_st_cli, &g_st_sensors, &g_st_rec, &g_st_msg, &g_st_leds,
       &g_st_oled, &g_st_tick, &g_st_loop, &g_st_overhead,
       &g_st_btn_accept, &g_st_btn_led};
-  char line[112];
   for (uint32_t i = 0U; i < (sizeof(stats) / sizeof(stats[0])); i++)
   {
     (void)perf_stat_format(stats[i], line, sizeof(line));
@@ -208,15 +225,68 @@ static void app_on_stats(void *ctx, uint8_t reset)
     g_uart.write_str(g_uart.ctx, line);
   }
 
+  snprintf(line, sizeof(line), "UART rx_bytes=%lu ore=%lu\r\n",
+           (unsigned long)(platform_uart_rx_bytes() - g_uart_rx_base),
+           (unsigned long)(platform_uart_ore_count() - g_uart_ore_base));
+  g_uart.write_str(g_uart.ctx, line);
+  snprintf(line, sizeof(line), "I2C mpu_err=%lu\r\n", (unsigned long)g_mpu_err);
+  g_uart.write_str(g_uart.ctx, line);
   snprintf(line, sizeof(line), "BTN edges=%lu accepted=%lu missed=%lu\r\n",
            (unsigned long)platform_btn_irq_edges(), (unsigned long)g_btn_accepted,
            (unsigned long)g_btn_missed);
   g_uart.write_str(g_uart.ctx, line);
 }
 
+static uint8_t app_parse_u32(const char *s, uint32_t *out)
+{
+  uint32_t val = 0U;
+  if (s == NULL || *s < '0' || *s > '9')
+  {
+    return 0U;
+  }
+  while (*s >= '0' && *s <= '9')
+  {
+    val = val * 10U + (uint32_t)(*s - '0');
+    s++;
+  }
+  if (*s != '\0')
+  {
+    return 0U;
+  }
+  *out = val;
+  return 1U;
+}
+
 static uint8_t app_on_command(void *ctx, const char *cmd)
 {
   (void)ctx;
+  if (strncmp(cmd, "set period ", 11U) == 0)
+  {
+    /* ЛР3, §6.2 «пошук точки зламу»: зміна періоду тіку T3..T8 */
+    uint32_t ms = 0U;
+    if (app_parse_u32(&cmd[11], &ms) != 0U && ms >= 10U && ms <= 2000U)
+    {
+      g_tick_period_ms = ms;
+      perf_period_init(&g_per_tick, "tick", ms * 1000U);
+      char line[48];
+      snprintf(line, sizeof(line), "OK: period_ms=%lu\r\n", (unsigned long)ms);
+      g_uart.write_str(g_uart.ctx, line);
+    }
+    else
+    {
+      g_uart.write_str(g_uart.ctx, "ERR: expected 10..2000\r\n");
+    }
+    return 1U;
+  }
+  if (strcmp(cmd, "fault mpu on") == 0 || strcmp(cmd, "fault mpu off") == 0)
+  {
+    /* ЛР3, §6.2 «відмова пристрою»: читання MPU6050 спрямовується на вільну адресу 0x69,
+     * шина відповідає NACK. Зависання шини (timeout 100 мс) у Wokwi відтворити неможливо. */
+    g_fault_mpu = (cmd[11] == 'n') ? 1U : 0U;
+    g_mpu.addr7 = (g_fault_mpu != 0U) ? BOARD_NACK_TEST_ADDR7 : BOARD_MPU6050_ADDR7;
+    g_uart.write_str(g_uart.ctx, (g_fault_mpu != 0U) ? "OK: fault mpu ON\r\n" : "OK: fault mpu OFF\r\n");
+    return 1U;
+  }
   if (strcmp(cmd, "evt") == 0)
   {
     evt_log_dump(&g_evt, &g_uart, FW_GIT_HASH);
@@ -357,7 +427,7 @@ int main(void)
       perf_load_add_busy(&g_load, dt);
     }
 
-    if ((now_ms - last_sample_ms) >= 200U)
+    if ((now_ms - last_sample_ms) >= g_tick_period_ms)
     {
       last_sample_ms = now_ms;
       platform_probe_tick_on(); /* службовий пін: початок тіку (методичка, §5.3) */
@@ -366,7 +436,10 @@ int main(void)
 
       /* T3: датчики */
       t0 = t_tick;
-      (void)mpu6050_read_accel_raw(&g_mpu, &acc);
+      if (mpu6050_read_accel_raw(&g_mpu, &acc) != BUS_OK)
+      {
+        g_mpu_err++; /* попереднє значення acc лишається */
+      }
       (void)ldr_read_raw(&g_ldr, &ldr_val);
       uint32_t t1 = platform_perf_now_us();
       perf_stat_add(&g_st_sensors, t1 - t0);
