@@ -1,0 +1,8 @@
+Vendored ST libraries (copied by STM32CubeMX 6.19.0 from STM32Cube FW_C0 V1.4.1, see firmware/firmware.ioc)
+
+STM32C0xx_HAL_Driver   V1.4.1   (__STM32C0xx_HAL_VERSION in Src/stm32c0xx_hal.c)
+CMSIS Device STM32C0xx V1.4.1   (__STM32C0_CMSIS_VERSION in CMSIS/Device/ST/STM32C0xx/Include/stm32c0xx.h)
+CMSIS Core(M)          V5.6     (__CM_CMSIS_VERSION in CMSIS/Include/cmsis_version.h, core_cm0plus.h V5.0.9)
+
+These files are not edited by hand. To update, change the firmware package in firmware.ioc,
+regenerate with STM32CubeMX and update this file in the same commit.
