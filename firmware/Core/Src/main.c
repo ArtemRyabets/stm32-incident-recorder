@@ -342,6 +342,7 @@ int main(void)
     if ((now_ms - last_sample_ms) >= 200U)
     {
       last_sample_ms = now_ms;
+      platform_probe_tick_on(); /* службовий пін: початок тіку (методичка, §5.3) */
       uint32_t t_tick = platform_perf_now_us();
       perf_period_mark(&g_per_tick, t_tick);
 
@@ -430,6 +431,7 @@ int main(void)
       /* T8: OLED */
       app_render_oled(&g_rec, ldr_val);
       t1 = platform_perf_now_us();
+      platform_probe_tick_off(); /* службовий пін: кінець тіку */
       perf_stat_add(&g_st_oled, t1 - t0);
       if ((t1 - t0) > 5000U)
       {

@@ -15,6 +15,12 @@ void platform_io_init(void)
   cfg.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(BOARD_DBG_ADC_PORT, &cfg);
   HAL_GPIO_WritePin(BOARD_DBG_ADC_PORT, BOARD_DBG_ADC_PIN, GPIO_PIN_RESET);
+
+  /* ЛР3: службовий пін тіку (методичка, §5.3) */
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  cfg.Pin = BOARD_PROBE_TICK_PIN;
+  HAL_GPIO_Init(BOARD_PROBE_TICK_PORT, &cfg);
+  HAL_GPIO_WritePin(BOARD_PROBE_TICK_PORT, BOARD_PROBE_TICK_PIN, GPIO_PIN_RESET);
 }
 
 static bus_status_t plat_adc_read_raw(void *ctx, uint16_t *out_raw)
