@@ -40,6 +40,11 @@ static bus_status_t plat_adc_read_raw(void *ctx, uint16_t *out_raw)
   }
   (void)HAL_ADC_Stop(hadc);
 
+  for (volatile uint32_t i = 0; i < 150U; i++)
+  {
+    __NOP();
+  }
+
   HAL_GPIO_WritePin(BOARD_DBG_ADC_PORT, BOARD_DBG_ADC_PIN, GPIO_PIN_RESET);
   return (st == HAL_OK) ? BUS_OK : BUS_ERR_TIMEOUT;
 }
