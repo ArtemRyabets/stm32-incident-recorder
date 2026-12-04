@@ -49,7 +49,8 @@ static void cli_print_help(const Cli *c)
             "  set shock <n>   - set shock threshold (500..50000)\r\n"
             "  set light <n>   - set light threshold (50..4000)\r\n"
             "  set period <ms> - tick period for load tests (10..2000, default 200)\r\n"
-            "  fault mpu on|off - inject I2C fault (MPU6050 read -> 0x69, NACK)\r\n");
+            "  fault mpu on|off - inject I2C fault (MPU6050 read -> 0x69, NACK)\r\n"
+            "  load oled on|off - redraw OLED LDR line every tick (scenario S3)\r\n");
 }
 
 static void cli_print_log(const Cli *c, const Recorder *r)

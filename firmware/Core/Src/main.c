@@ -79,6 +79,7 @@ static uint32_t g_uart_rx_base;                                /* лічильн
 static uint32_t g_uart_ore_base;
 static uint32_t g_mpu_err;          /* невдалих читань MPU6050 з моменту stats reset */
 static uint8_t g_fault_mpu;         /* 1 — інжекція відмови I2C увімкнена (§6.2) */
+static uint8_t g_load_oled;         /* 1 — рядок LDR на OLED перемальовується щотіку (сценарій S3) */
 static perf_stat_t g_st_cli;        /* T1+T2: cli_poll(), лише коли прийнято байти */
 static perf_stat_t g_st_sensors;    /* T3: акселерометр + освітленість */
 static perf_stat_t g_st_rec;        /* T4: rec_step() */
@@ -166,10 +167,10 @@ static void app_on_stats(void *ctx, uint8_t reset)
 
   char line[112];
   /* Перший рядок — умови прогону: збірка, тривалість, період тіку, інжекція відмови (§5.2, §6.3) */
-  snprintf(line, sizeof(line), "RUN fw=%s t_ms=%lu since_reset_ms=%lu period_ms=%lu fault_mpu=%u\r\n",
+  snprintf(line, sizeof(line), "RUN fw=%s t_ms=%lu since_reset_ms=%lu period_ms=%lu fault_mpu=%u load_oled=%u\r\n",
            FW_GIT_HASH, (unsigned long)platform_tick_ms(),
            (unsigned long)(platform_tick_ms() - g_stats_reset_ms),
-           (unsigned long)g_tick_period_ms, (unsigned)g_fault_mpu);
+           (unsigned long)g_tick_period_ms, (unsigned)g_fault_mpu, (unsigned)g_load_oled);
   g_uart.write_str(g_uart.ctx, line);
 
   const perf_stat_t *stats[] = {
@@ -285,6 +286,14 @@ static uint8_t app_on_command(void *ctx, const char *cmd)
     g_fault_mpu = (cmd[11] == 'n') ? 1U : 0U;
     g_mpu.addr7 = (g_fault_mpu != 0U) ? BOARD_NACK_TEST_ADDR7 : BOARD_MPU6050_ADDR7;
     g_uart.write_str(g_uart.ctx, (g_fault_mpu != 0U) ? "OK: fault mpu ON\r\n" : "OK: fault mpu OFF\r\n");
+    return 1U;
+  }
+  if (strcmp(cmd, "load oled on") == 0 || strcmp(cmd, "load oled off") == 0)
+  {
+    /* ЛР3, сценарій S3 (docs/tasks.md, H3): довга операція в кожному тіку — рядок LDR
+     * на OLED перемальовується щотіку (~97 мс), як за шумного датчика освітленості. */
+    g_load_oled = (cmd[11] == 'n') ? 1U : 0U;
+    g_uart.write_str(g_uart.ctx, (g_load_oled != 0U) ? "OK: load oled ON\r\n" : "OK: load oled OFF\r\n");
     return 1U;
   }
   if (strcmp(cmd, "evt") == 0)
@@ -520,6 +529,10 @@ int main(void)
         g_btn_wait_led = 0U;
       }
       /* T8: OLED */
+      if (g_load_oled != 0U)
+      {
+        g_oled.cache_valid[6] = 0U; /* S3: рядок LDR вважається зміненим — перемалювати */
+      }
       app_render_oled(&g_rec, ldr_val);
       t1 = platform_perf_now_us();
       platform_probe_tick_off(); /* службовий пін: кінець тіку */

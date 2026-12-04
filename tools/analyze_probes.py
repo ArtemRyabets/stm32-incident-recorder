@@ -14,7 +14,15 @@
     до наступного натискання вважається пропущеним.
 
 Час береться з VCD без проріджування (крок Wokwi — 1 нс).
-Використання: python3 tools/analyze_probes.py wokwi.vcd
+
+Вікно сценарію: якщо передано лог терміналу (--log), аналізуються лише події між
+командою `stats reset` і командою `stats` — їх моменти обчислюються з останнього
+рядка RUN (t_ms − since_reset_ms … t_ms). Так у результат не потрапляють старт
+прошивки і затримка, яку створює сам вивід `stats`.
+
+Використання:
+  python3 tools/analyze_probes.py wokwi.vcd
+  python3 tools/analyze_probes.py wokwi.vcd --log docs/metrics/S1.log
 """
 
 import re
@@ -79,6 +87,31 @@ def parse_vcd(path: Path):
                     edges[ch].append((t * scale_ns, val))
                     last[ch] = val
     return edges
+
+
+def read_window(log_path: Path):
+    """Вікно сценарію (мс від старту прошивки) з останнього рядка RUN у лозі терміналу."""
+    run = None
+    for line in log_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        m = re.search(r"RUN fw=(\S+) t_ms=(\d+) since_reset_ms=(\d+)", line)
+        if m:
+            run = m
+    if run is None:
+        return None
+    t_ms = int(run.group(2))
+    since = int(run.group(3))
+    return run.group(1), t_ms - since, t_ms
+
+
+def clip(edges, t0_ns, t1_ns):
+    """Лишає зміни рівня всередині вікна; рівень на початку вікна зберігається першим елементом."""
+    out = {}
+    for ch, lst in edges.items():
+        before = [e for e in lst if e[0] < t0_ns]
+        inside = [e for e in lst if t0_ns <= e[0] <= t1_ns]
+        start = [(t0_ns, before[-1][1])] if before else []
+        out[ch] = start + inside
+    return out
 
 
 def stat_line(name, values_us):
@@ -162,15 +195,33 @@ def analyze_button(d5, d3):
 
 
 def main():
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    log_path = None
+    if len(args) == 3 and args[1] == "--log":
+        log_path = Path(args[2])
+        args = args[:1]
+    if len(args) != 1:
         print(__doc__)
         return 2
-    path = Path(sys.argv[1])
+    path = Path(args[0])
     if not path.exists():
         print(f"[ERR] файл не знайдено: {path}")
         return 1
     edges = parse_vcd(path)
     print(f"LAFILE {path.name} edges D3={len(edges['D3'])} D5={len(edges['D5'])} D7={len(edges['D7'])}")
+    if log_path is not None:
+        if not log_path.exists():
+            print(f"[ERR] лог не знайдено: {log_path}")
+            return 1
+        win = read_window(log_path)
+        if win is None:
+            print(f"[ERR] у {log_path} немає рядка RUN (команда stats)")
+            return 1
+        fw, w0, w1 = win
+        # Час прошивки відстає від часу симуляції приблизно на 1 мс (старт до HAL_Init):
+        # вікно звужується на 2 мс з кожного боку, щоб не захопити сусідні події.
+        edges = clip(edges, (w0 + 2) * 1e6, (w1 - 2) * 1e6)
+        print(f"LAWINDOW log={log_path.name} fw={fw} from_ms={w0} to_ms={w1} ({(w1 - w0) / 1000:.1f} s)")
     analyze_tick(edges["D7"])
     analyze_button(edges["D5"], edges["D3"])
     return 0
