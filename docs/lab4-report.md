@@ -10,7 +10,7 @@
 
 **Посилання на GitHub-репозиторій: https://github.com/ArtemRyabets/stm32-incident-recorder**
 
-**Посилання на відеозвіт:** VIDEO_LINK
+**Посилання на відеозвіт: https://drive.google.com/file/d/1dji5nF7h_DgX8tBAQkDt6SOBvPRTug4N/view?usp=sharing**
 
 # 1. МЕТА РОБОТИ
 
