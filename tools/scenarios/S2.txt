@@ -1,0 +1,21 @@
+# S2 — номінальний режим (як у ЛР3: два інциденти, ack, status, log)
+cmd stats reset
+cmd evt clear
+prompt Натисніть кнопку 1 раз (DISARMED -> ARMED)
+wait 15
+prompt Зсуньте повзунок прискорення MPU6050 (напр. X) — чекайте [ALERT] SHOCK, потім поверніть у 0
+wait 25
+cmd ack
+cmd status
+prompt Зменште освітленість LDR — чекайте [ALERT] LIGHT; LDR НЕ повертайте до кінця сценарію
+wait 25
+cmd ack
+cmd log
+prompt Натисніть кнопку 1 раз (ARMED -> DISARMED)
+wait 15
+cmd stats
+cmd evt
+cmd mem
+cmd tasks
+cmd heap
+prompt Сценарій завершено — поверніть освітленість LDR

@@ -56,10 +56,12 @@ void platform_perf_poll(void)
     uint32_t load = SysTick->LOAD;
     uint32_t val = SysTick->VAL;
     int32_t e = (int32_t)(((load - val) * s_mul) >> PERF_MUL_SHIFT);
+    /* ЛР4: період SysTick задає FreeRTOS (configTICK_RATE_HZ), тому береться з LOAD */
+    int32_t period = (int32_t)(((load + 1U) * s_mul) >> PERF_MUL_SHIFT);
 
-    if (e >= 500)
+    if (e >= (period / 2))
     {
-        e -= 1000; /* обробник виконався до перезавантаження */
+        e -= period; /* обробник виконався до перезавантаження */
     }
 
     if (s_phase_n == 0U)
@@ -199,6 +201,13 @@ uint32_t platform_perf_now_us_isr(void)
 
     __set_PRIMASK(primask);
     return (ms * 1000U) + sub;
+}
+
+uint32_t platform_perf_rt_counter(void)
+{
+    /* ЛР4: лічильник для run-time stats FreeRTOS і trace-макросу. Викликається
+     * ядром у PendSV / SysTick і з задач, тому стан годинника не змінює. */
+    return platform_perf_now_us_isr();
 }
 
 uint32_t platform_perf_reads(void)

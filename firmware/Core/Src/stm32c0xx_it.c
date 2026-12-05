@@ -23,6 +23,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "platform_perf.h"
+#include "FreeRTOS.h"
+#include "task.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -47,7 +49,7 @@
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN PFP */
-
+void app_os_tick_isr(void); /* main.c: тік FreeRTOS + вимір його вартості */
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -94,31 +96,9 @@ void HardFault_Handler(void)
   }
 }
 
-/**
- * @brief This function handles System service call via SWI instruction.
- */
-void SVC_Handler(void)
-{
-  /* USER CODE BEGIN SVC_IRQn 0 */
-
-  /* USER CODE END SVC_IRQn 0 */
-  /* USER CODE BEGIN SVC_IRQn 1 */
-
-  /* USER CODE END SVC_IRQn 1 */
-}
-
-/**
- * @brief This function handles Pendable request for system service.
- */
-void PendSV_Handler(void)
-{
-  /* USER CODE BEGIN PendSV_IRQn 0 */
-
-  /* USER CODE END PendSV_IRQn 0 */
-  /* USER CODE BEGIN PendSV_IRQn 1 */
-
-  /* USER CODE END PendSV_IRQn 1 */
-}
+/* ЛР4: SVC_Handler і PendSV_Handler реалізує порт FreeRTOS GCC/ARM_CM0
+ * (portasm.c) і вони стоять у таблиці векторів напряму
+ * (configCHECK_HANDLER_INSTALLATION = 1), тому тут їх немає. */
 
 /**
  * @brief This function handles System tick timer.
@@ -132,6 +112,13 @@ void SysTick_Handler(void)
   /* USER CODE BEGIN SysTick_IRQn 1 */
   /* ЛР3: діагностика фази переривання SysTick відносно перезавантаження VAL */
   platform_perf_poll();
+  /* ЛР4: SysTick спільний для HAL (uwTick, часова база вимірювань) і FreeRTOS.
+   * Обробник порту (port.c зібрано з -DSysTick_Handler=xPortSysTickHandler)
+   * викликається лише після старту планувальника. */
+  if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED)
+  {
+    app_os_tick_isr();
+  }
   /* USER CODE END SysTick_IRQn 1 */
 }
 

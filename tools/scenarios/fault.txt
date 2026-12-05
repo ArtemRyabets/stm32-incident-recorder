@@ -1,0 +1,14 @@
+# Відмова MPU6050 (NACK) і відновлення
+cmd set shock 50000
+cmd set light 4000
+cmd fault mpu on
+cmd stats reset
+cmd evt clear
+prompt Натисніть кнопку 4–5 разів з паузами 2–3 с
+wait 25
+cmd stats
+cmd fault mpu off
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats

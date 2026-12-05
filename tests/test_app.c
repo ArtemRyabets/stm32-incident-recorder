@@ -124,7 +124,7 @@ void test_cli_commands_callbacks_and_validation(void)
     uart_io_t io;
     Recorder r;
     Cli cli;
-    CliCallbacks cb = {NULL, stub_on_selftest, stub_on_nack, NULL, NULL};
+    CliCallbacks cb = {NULL, stub_on_selftest, stub_on_nack, NULL, NULL, NULL};
 
     g_cb_selftest_cnt = 0U;
     g_cb_nack_cnt = 0U;
@@ -182,7 +182,7 @@ void test_cli_stats_command_and_rx_count(void)
     uart_io_t io;
     Recorder r;
     Cli cli;
-    CliCallbacks cb = {NULL, NULL, NULL, stub_on_stats, stub_on_command};
+    CliCallbacks cb = {NULL, NULL, NULL, stub_on_stats, stub_on_command, NULL};
 
     g_cb_stats_cnt = 0U;
     g_cb_stats_reset = 0xFFU;

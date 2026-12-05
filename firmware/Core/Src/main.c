@@ -36,11 +36,46 @@
 #include <string.h>
 #include "platform_perf.h"
 #include "platform_mem.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include "semphr.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+/* Подія для задачі app (черга g_q_app): натискання кнопки або нова вибірка датчиків */
+typedef enum
+{
+  APP_EV_BTN = 0,
+  APP_EV_SAMPLE = 1
+} app_ev_type_t;
 
+typedef struct
+{
+  uint8_t type;
+  uint32_t t_us;  /* BTN: мітка EXTI; SAMPLE: момент вибірки */
+  int16_t ax, ay, az;
+  uint16_t ldr;
+} app_ev_t;
+
+/* Знімок стану для задачі oled (копія, без спільних змінних) */
+typedef struct
+{
+  uint8_t state;
+  uint16_t total_events;
+  uint8_t has_last;
+  uint8_t last_trig;
+  uint16_t last_id;
+  uint16_t ldr;
+  uint32_t delta_acc;
+} oled_snap_t;
+
+typedef struct
+{
+  uint32_t t_us;
+  const char *name;
+} trace_rec_t;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -48,6 +83,32 @@
 #ifndef FW_GIT_HASH
 #define FW_GIT_HASH "unknown"
 #endif
+
+/* Пріоритети задач (обґрунтування — docs/rtos-design.md) */
+#define PRIO_PROBE 5U  /* вимір перемикання контексту (os ctxsw) */
+#define PRIO_APP 4U    /* реакція на кнопку, автомат станів, світлодіоди */
+#define PRIO_SENSOR 3U /* опитування MPU6050 і LDR з періодом 200 мс */
+#define PRIO_CLI 2U    /* командний інтерфейс */
+#define PRIO_HOG 2U    /* навантаження для сценаріїв 7.2 (os hog) */
+#define PRIO_OLED 1U   /* довга операція: перемальовування OLED */
+
+/* Розміри стеків, слова (4 Б); підібрано за uxTaskGetStackHighWaterMark (команда tasks) */
+#define STK_APP 192U
+#define STK_SENSOR 192U
+#define STK_CLI 384U
+#define STK_OLED 192U
+#define STK_PROBE 64U
+#define STK_HOG 64U
+#define STK_OVF 40U /* навмисно замалий стек для сценарію os stackovf */
+
+#define Q_APP_LEN 8U
+#define UART_RX_Q_LEN 64U
+
+#define I2C_LOCK_TIMEOUT_MS 300U
+#define OLED_CHUNK 16U /* байтів даних OLED в одній транзакції I2C */
+#define FAULT_ERR_LIMIT 5U /* невдалих читань MPU6050 поспіль до повідомлення [FAULT] (1 с) */
+#define TRACE_SIZE 64U
+#define MAX_TASKS 7U /* app, sensor, cli, oled, probe, hog, IDLE */
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -63,41 +124,68 @@ I2C_HandleTypeDef hi2c1;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-static i2c_bus_t g_i2c;
+static i2c_bus_t g_i2c_raw;  /* платформна шина без блокування */
+static i2c_bus_t g_i2c;      /* шина MPU6050 і selftest: кожна транзакція під замком */
+static i2c_bus_t g_i2c_oled; /* шина OLED: великі записи розбиті на шматки OLED_CHUNK */
 static adc_if_t g_adc;
 static uart_io_t g_uart;
 static mpu6050_t g_mpu;
 static ssd1306_t g_oled;
 static ldr_t g_ldr;
-static Recorder g_rec;
+static Recorder g_rec; /* власник — задача app; cli — лише під g_mtx_rec */
 static Cli g_cli;
-/* ЛР3: вимірювання швидкодії (методичка, §5.1; задачі T1–T8 — docs/tasks.md) */
-#define APP_TICK_PERIOD_MS_DEFAULT 200U                        /* період тіку T3..T8 (docs/tasks.md) */
-static uint32_t g_tick_period_ms = APP_TICK_PERIOD_MS_DEFAULT; /* змінюється лише для пошуку точки зламу (§6.2) */
-static uint32_t g_stats_reset_ms;                              /* момент останнього stats reset */
-static uint32_t g_uart_rx_base;                                /* лічильники USART2 на момент stats reset */
+
+/* Об'єкти ядра */
+static TaskHandle_t g_h_app, g_h_sensor, g_h_cli, g_h_oled, g_h_probe, g_h_hog;
+static QueueHandle_t g_q_app;  /* ISR кнопки і sensor -> app */
+static QueueHandle_t g_q_oled; /* app -> oled, довжина 1 (xQueueOverwrite) */
+static SemaphoreHandle_t g_mtx_rec;  /* Recorder: app <-> cli */
+static SemaphoreHandle_t g_mtx_i2c;  /* шина I2C1: м'ютекс (успадкування пріоритету) */
+static SemaphoreHandle_t g_sem_i2c;  /* шина I2C1: двійковий семафор (сценарій інверсії) */
+static volatile uint8_t g_lock_is_sem; /* 0 — м'ютекс, 1 — семафор (os lock) */
+
+/* Стан, спільний між задачами лише через копії */
+static app_ev_t g_last;          /* остання вибірка (під g_mtx_rec) */
+static volatile uint32_t g_tick_period_ms = 200U;
+static volatile uint8_t g_fault_mpu;
+static volatile uint8_t g_load_oled;
+static volatile uint32_t g_hog_ms;
+static uint32_t g_stats_reset_ms;
+static uint32_t g_uart_rx_base;
 static uint32_t g_uart_ore_base;
-static uint32_t g_mpu_err;          /* невдалих читань MPU6050 з моменту stats reset */
-static uint8_t g_fault_mpu;         /* 1 — інжекція відмови I2C увімкнена (§6.2) */
-static uint8_t g_load_oled;         /* 1 — рядок LDR на OLED перемальовується щотіку (сценарій S3) */
-static perf_stat_t g_st_cli;        /* T1+T2: cli_poll(), лише коли прийнято байти */
-static perf_stat_t g_st_sensors;    /* T3: акселерометр + освітленість */
-static perf_stat_t g_st_rec;        /* T4: rec_step() */
-static perf_stat_t g_st_msg;        /* T6: повідомлення [ALERT]/[STATE] */
-static perf_stat_t g_st_leds;       /* T7: світлодіоди */
-static perf_stat_t g_st_oled;       /* T8: оновлення OLED */
-static perf_stat_t g_st_tick;       /* увесь тік 200 мс (T3..T8) */
-static perf_stat_t g_st_loop;       /* одна ітерація while (1) */
-static perf_stat_t g_st_overhead;   /* вартість виміру: два виклики таймера поспіль */
-static perf_period_t g_per_tick;    /* джитер тіку 200 мс */
-static perf_load_t g_load;          /* завантаження CPU, вікно 1 с */
-static perf_stat_t g_st_btn_accept; /* T5: фронт кнопки (EXTI) -> rec_step() прийняв натискання */
-static perf_stat_t g_st_btn_led;    /* T5: фронт кнопки (EXTI) -> оновлено світлодіоди */
-static uint32_t g_btn_accepted;     /* натискань прийнято */
-static uint32_t g_btn_missed;       /* натискань, яких цикл не побачив */
-static uint8_t g_btn_wait_led;      /* натискання прийнято, чекаємо оновлення світлодіодів */
-static uint32_t g_btn_t_press;      /* момент фронту прийнятого натискання */
-static evt_log_t g_evt;             /* журнал подій (методичка, §5.2) */
+static uint32_t g_rx_drop_base;
+static volatile uint32_t g_mpu_err;
+static volatile uint32_t g_q_app_drop;   /* події, що не вмістились у чергу app */
+static volatile uint32_t g_i2c_lock_fail;
+
+/* Вимірювання (формат ЛР3 + метрики ОС) */
+static perf_stat_t g_st_cli, g_st_sensors, g_st_rec, g_st_msg, g_st_leds, g_st_oled;
+static perf_stat_t g_st_tick;     /* ЛР4: цикл задачі sensor (від пробудження до віддачі вибірки) */
+static perf_stat_t g_st_loop;     /* у FreeRTOS головного циклу немає: n = 0 */
+static perf_stat_t g_st_overhead;
+static perf_stat_t g_st_btn_accept, g_st_btn_led;
+static perf_stat_t g_st_isr_task;  /* EXTI -> початок роботи задачі app */
+static perf_stat_t g_st_i2c_wait;  /* очікування замка шини задачею sensor */
+static perf_stat_t g_st_ctxsw;     /* xTaskNotifyGive -> перша інструкція вищої задачі */
+static perf_stat_t g_st_os_tick;   /* обробник тіку ядра (кожен 64-й тік) */
+static perf_period_t g_per_tick;
+static perf_load_t g_load;
+static uint32_t g_load_prev_t, g_load_prev_idle;
+static uint32_t g_btn_accepted, g_btn_debounced;
+static evt_log_t g_evt;
+
+static volatile uint32_t g_probe_t1; /* os ctxsw: момент пробудження задачі probe */
+static uint32_t g_os_tick_n;
+
+/* run-time stats: базові значення лічильників на момент stats reset */
+static TaskHandle_t g_rt_task[MAX_TASKS];
+static uint32_t g_rt_base[MAX_TASKS];
+static uint32_t g_rt_total_base;
+
+/* Хронологія перемикань (trace-макрос) */
+static trace_rec_t g_trace[TRACE_SIZE];
+static volatile uint32_t g_trace_n;
+static volatile uint8_t g_trace_on;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -107,11 +195,202 @@ static void MX_USART2_UART_Init(void);
 static void MX_ADC1_Init(void);
 static void MX_I2C1_Init(void);
 /* USER CODE BEGIN PFP */
-
+void app_os_tick_isr(void);
+void xPortSysTickHandler(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+/* ---------------- Шина I2C1 під замком ---------------- */
+
+static uint8_t i2c_lock(void)
+{
+  if (xTaskGetSchedulerState() != taskSCHEDULER_RUNNING)
+  {
+    return 1U; /* до старту планувальника шина одна на всіх */
+  }
+  SemaphoreHandle_t l = (g_lock_is_sem != 0U) ? g_sem_i2c : g_mtx_i2c;
+  uint8_t is_sensor = (xTaskGetCurrentTaskHandle() == g_h_sensor) ? 1U : 0U;
+  uint32_t t0 = (is_sensor != 0U) ? platform_perf_now_us() : 0U;
+  if (xSemaphoreTake(l, pdMS_TO_TICKS(I2C_LOCK_TIMEOUT_MS)) != pdTRUE)
+  {
+    g_i2c_lock_fail++;
+    return 0U;
+  }
+  if (is_sensor != 0U)
+  {
+    perf_stat_add(&g_st_i2c_wait, platform_perf_now_us() - t0); /* скільки sensor чекав шину */
+  }
+  return 1U;
+}
+
+static void i2c_unlock(void)
+{
+  if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
+  {
+    (void)xSemaphoreGive((g_lock_is_sem != 0U) ? g_sem_i2c : g_mtx_i2c);
+  }
+}
+
+static bus_status_t lk_write(void *ctx, uint8_t a, const uint8_t *d, uint16_t n)
+{
+  (void)ctx;
+  if (i2c_lock() == 0U) { return BUS_ERR_TIMEOUT; }
+  bus_status_t st = g_i2c_raw.write(g_i2c_raw.ctx, a, d, n);
+  i2c_unlock();
+  return st;
+}
+
+static bus_status_t lk_read(void *ctx, uint8_t a, uint8_t *d, uint16_t n)
+{
+  (void)ctx;
+  if (i2c_lock() == 0U) { return BUS_ERR_TIMEOUT; }
+  bus_status_t st = g_i2c_raw.read(g_i2c_raw.ctx, a, d, n);
+  i2c_unlock();
+  return st;
+}
+
+static bus_status_t lk_mem_write(void *ctx, uint8_t a, uint8_t r, const uint8_t *d, uint16_t n)
+{
+  (void)ctx;
+  if (i2c_lock() == 0U) { return BUS_ERR_TIMEOUT; }
+  bus_status_t st = g_i2c_raw.mem_write(g_i2c_raw.ctx, a, r, d, n);
+  i2c_unlock();
+  return st;
+}
+
+static bus_status_t lk_mem_read(void *ctx, uint8_t a, uint8_t r, uint8_t *d, uint16_t n)
+{
+  (void)ctx;
+  if (i2c_lock() == 0U) { return BUS_ERR_TIMEOUT; }
+  bus_status_t st = g_i2c_raw.mem_read(g_i2c_raw.ctx, a, r, d, n);
+  i2c_unlock();
+  return st;
+}
+
+static bus_status_t lk_probe(void *ctx, uint8_t a)
+{
+  (void)ctx;
+  if (i2c_lock() == 0U) { return BUS_ERR_TIMEOUT; }
+  bus_status_t st = g_i2c_raw.probe(g_i2c_raw.ctx, a);
+  i2c_unlock();
+  return st;
+}
+
+/* OLED: запис даних сторінки (0x40 + 128 байтів) займає шину на десятки мілісекунд.
+ * Шматки по OLED_CHUNK байтів з префіксом 0x40 продовжують запис з поточного стовпця
+ * (горизонтальна адресація SSD1306), а між шматками замок звільняється — так задача
+ * sensor чекає не довше однієї короткої транзакції. */
+static bus_status_t oled_write(void *ctx, uint8_t a, const uint8_t *d, uint16_t n)
+{
+  if (n <= (OLED_CHUNK + 1U) || d[0] != 0x40U)
+  {
+    return lk_write(ctx, a, d, n);
+  }
+  uint8_t chunk[OLED_CHUNK + 1U];
+  chunk[0] = 0x40U;
+  for (uint16_t off = 1U; off < n; off = (uint16_t)(off + OLED_CHUNK))
+  {
+    uint16_t rem = (uint16_t)(n - off);
+    uint16_t len = (rem > (uint16_t)OLED_CHUNK) ? (uint16_t)OLED_CHUNK : rem;
+    memcpy(&chunk[1], &d[off], len);
+    bus_status_t st = lk_write(ctx, a, chunk, (uint16_t)(len + 1U));
+    if (st != BUS_OK)
+    {
+      return st;
+    }
+  }
+  return BUS_OK;
+}
+
+static void bind_locked_buses(void)
+{
+  g_i2c.ctx = NULL;
+  g_i2c.write = lk_write;
+  g_i2c.read = lk_read;
+  g_i2c.mem_write = lk_mem_write;
+  g_i2c.mem_read = lk_mem_read;
+  g_i2c.probe = lk_probe;
+  g_i2c_oled = g_i2c;
+  g_i2c_oled.write = oled_write;
+}
+
+/* ---------------- Хуки ядра ---------------- */
+
+void vApplicationStackOverflowHook(TaskHandle_t t, char *name)
+{
+  (void)t;
+  platform_uart_panic_str("\r\nFATAL stack overflow in ");
+  platform_uart_panic_str(name);
+  platform_uart_panic_str("\r\n");
+  taskDISABLE_INTERRUPTS();
+  for (;;)
+  {
+  }
+}
+
+void vApplicationMallocFailedHook(void)
+{
+  /* Не зупиняємо програму: виклик, що не отримав пам'ять, сам обробляє NULL */
+  platform_uart_panic_str("\r\nMALLOC FAILED\r\n");
+}
+
+void app_trace_switch_in(void)
+{
+  if (g_trace_on != 0U && g_trace_n < TRACE_SIZE)
+  {
+    g_trace[g_trace_n].t_us = platform_perf_rt_counter();
+    g_trace[g_trace_n].name = pcTaskGetName(NULL);
+    g_trace_n++;
+  }
+}
+
+void app_os_tick_isr(void)
+{
+  /* Вартість обробника тіку ядра вимірюється на кожному 64-му тіку, щоб сам
+   * вимір (два читання часу) не додавав помітного навантаження */
+  if ((++g_os_tick_n & 63U) == 0U)
+  {
+    uint32_t t0 = platform_perf_rt_counter();
+    xPortSysTickHandler();
+    uint32_t t1 = platform_perf_rt_counter();
+    perf_stat_add(&g_st_os_tick, t1 - t0);
+  }
+  else
+  {
+    xPortSysTickHandler();
+  }
+}
+
+/* EXTI: натискання прийнято — розбудити задачу app */
+void platform_btn_on_press(uint32_t t_press_us)
+{
+  BaseType_t woken = pdFALSE;
+  if (g_q_app == NULL || xTaskGetSchedulerState() != taskSCHEDULER_RUNNING)
+  {
+    return;
+  }
+  app_ev_t e;
+  memset(&e, 0, sizeof(e));
+  e.type = APP_EV_BTN;
+  e.t_us = t_press_us;
+  if (xQueueSendFromISR(g_q_app, &e, &woken) != pdTRUE)
+  {
+    g_q_app_drop++;
+  }
+  portYIELD_FROM_ISR(woken);
+}
+
+static void app_evt(evt_id_t id, uint32_t t)
+{
+  taskENTER_CRITICAL();
+  evt_log_add(&g_evt, id, t);
+  taskEXIT_CRITICAL();
+}
+
+/* ---------------- Команди CLI ---------------- */
+
 static void app_on_selftest(void *ctx)
 {
   (void)ctx;
@@ -122,6 +401,37 @@ static void app_on_diag_nack(void *ctx)
 {
   (void)ctx;
   (void)selftest_diag_nack(&g_i2c, &g_uart, BOARD_NACK_TEST_ADDR7);
+}
+
+static void app_cli_lock(void *ctx, uint8_t take)
+{
+  (void)ctx;
+  if (take != 0U)
+  {
+    (void)xSemaphoreTake(g_mtx_rec, portMAX_DELAY);
+  }
+  else
+  {
+    (void)xSemaphoreGive(g_mtx_rec);
+  }
+}
+
+static TaskHandle_t app_task_handle(uint32_t i)
+{
+  const TaskHandle_t h[MAX_TASKS] = {g_h_app, g_h_sensor, g_h_cli, g_h_oled, g_h_probe, g_h_hog,
+                                     xTaskGetIdleTaskHandle()};
+  return (i < MAX_TASKS) ? h[i] : NULL;
+}
+
+static void app_rt_snapshot(void)
+{
+  for (uint32_t i = 0U; i < MAX_TASKS; i++)
+  {
+    TaskHandle_t h = app_task_handle(i);
+    g_rt_task[i] = h;
+    g_rt_base[i] = (h != NULL) ? ulTaskGetRunTimeCounter(h) : 0U;
+  }
+  g_rt_total_base = platform_perf_rt_counter();
 }
 
 static void app_perf_reset(void)
@@ -137,16 +447,25 @@ static void app_perf_reset(void)
   perf_stat_init(&g_st_overhead, "perf_overhead");
   perf_stat_init(&g_st_btn_accept, "btn_accept");
   perf_stat_init(&g_st_btn_led, "btn_led");
+  perf_stat_init(&g_st_isr_task, "isr_to_task");
+  perf_stat_init(&g_st_i2c_wait, "i2c_wait");
+  perf_stat_init(&g_st_ctxsw, "ctx_switch");
+  perf_stat_init(&g_st_os_tick, "os_tick");
   g_btn_accepted = 0U;
-  g_btn_missed = 0U;
+  g_btn_debounced = 0U;
+  g_q_app_drop = 0U;
+  g_i2c_lock_fail = 0U;
   perf_period_init(&g_per_tick, "tick", g_tick_period_ms * 1000U);
   g_stats_reset_ms = platform_tick_ms();
   g_uart_rx_base = platform_uart_rx_bytes();
   g_uart_ore_base = platform_uart_ore_count();
+  g_rx_drop_base = platform_uart_rx_q_drop();
   g_mpu_err = 0U;
-  perf_load_init(&g_load, 1000000U, platform_perf_now_us());
+  g_load_prev_t = platform_perf_now_us();
+  g_load_prev_idle = ulTaskGetIdleRunTimeCounter();
+  perf_load_init(&g_load, 1000000U, g_load_prev_t);
+  app_rt_snapshot();
 
-  /* Вартість самого виміру (методичка, §5): два виклики таймера поспіль */
   for (uint32_t i = 0U; i < 100U; i++)
   {
     uint32_t a = platform_perf_now_us();
@@ -155,51 +474,52 @@ static void app_perf_reset(void)
   }
 }
 
+static void app_put(const char *s)
+{
+  g_uart.write_str(g_uart.ctx, s);
+}
+
 static void app_on_stats(void *ctx, uint8_t reset)
 {
   (void)ctx;
   if (reset != 0U)
   {
     app_perf_reset();
-    g_uart.write_str(g_uart.ctx, "OK: stats reset\r\n");
+    app_put("OK: stats reset\r\n");
     return;
   }
 
   char line[112];
-  /* Перший рядок — умови прогону: збірка, тривалість, період тіку, інжекція відмови (§5.2, §6.3) */
   snprintf(line, sizeof(line), "RUN fw=%s t_ms=%lu since_reset_ms=%lu period_ms=%lu fault_mpu=%u load_oled=%u\r\n",
            FW_GIT_HASH, (unsigned long)platform_tick_ms(),
            (unsigned long)(platform_tick_ms() - g_stats_reset_ms),
            (unsigned long)g_tick_period_ms, (unsigned)g_fault_mpu, (unsigned)g_load_oled);
-  g_uart.write_str(g_uart.ctx, line);
+  app_put(line);
 
   const perf_stat_t *stats[] = {
       &g_st_cli, &g_st_sensors, &g_st_rec, &g_st_msg, &g_st_leds,
       &g_st_oled, &g_st_tick, &g_st_loop, &g_st_overhead,
-      &g_st_btn_accept, &g_st_btn_led};
+      &g_st_btn_accept, &g_st_btn_led,
+      &g_st_isr_task, &g_st_i2c_wait, &g_st_ctxsw, &g_st_os_tick};
   for (uint32_t i = 0U; i < (sizeof(stats) / sizeof(stats[0])); i++)
   {
     (void)perf_stat_format(stats[i], line, sizeof(line));
-    g_uart.write_str(g_uart.ctx, line);
+    app_put(line);
   }
   (void)perf_period_format(&g_per_tick, line, sizeof(line));
-  g_uart.write_str(g_uart.ctx, line);
-  /* Моменти крайніх значень джитера — для зіставлення із записом логічного аналізатора */
+  app_put(line);
   snprintf(line, sizeof(line), "JITAT name=%s min_at_us=%lu max_at_us=%lu\r\n",
            g_per_tick.name, (unsigned long)g_per_tick.jit_min_at_us,
            (unsigned long)g_per_tick.jit_max_at_us);
-  g_uart.write_str(g_uart.ctx, line);
+  app_put(line);
   (void)perf_load_format(&g_load, line, sizeof(line));
-  g_uart.write_str(g_uart.ctx, line);
+  app_put(line);
   snprintf(line, sizeof(line), "PERF source=systick reads=%lu glitches=%lu glitch_max_us=%lu glitch_isr=%lu\r\n",
            (unsigned long)platform_perf_reads(),
            (unsigned long)platform_perf_glitches(),
            (unsigned long)platform_perf_glitch_max_us(),
            (unsigned long)platform_perf_glitch_isr());
-  g_uart.write_str(g_uart.ctx, line);
-
-  /* Діагностика часової бази: сирі значення перших збоїв, фаза обробника SysTick,
-   * кількість читань у захисній зоні */
+  app_put(line);
   {
     const perf_glitch_t *gl = NULL;
     uint32_t gn = platform_perf_glitch_log(&gl);
@@ -211,31 +531,105 @@ static void app_on_stats(void *ctx, uint8_t reset)
                (unsigned long)gl[i].ms, (unsigned long)gl[i].sub,
                (unsigned long)gl[i].back,
                (unsigned)gl[i].adj, (unsigned)gl[i].isr, (unsigned)gl[i].prev_isr);
-      g_uart.write_str(g_uart.ctx, line);
+      app_put(line);
     }
-
     uint32_t pn = 0U;
     int32_t pmin = 0;
     int32_t pmax = 0;
     platform_perf_tick_phase(&pn, &pmin, &pmax);
     snprintf(line, sizeof(line), "TICKPHASE n=%lu min_us=%ld max_us=%ld\r\n",
              (unsigned long)pn, (long)pmin, (long)pmax);
-    g_uart.write_str(g_uart.ctx, line);
+    app_put(line);
     snprintf(line, sizeof(line), "GUARD zone_us=20 hits=%lu\r\n",
              (unsigned long)platform_perf_guard_hits());
-    g_uart.write_str(g_uart.ctx, line);
+    app_put(line);
   }
-
   snprintf(line, sizeof(line), "UART rx_bytes=%lu ore=%lu\r\n",
            (unsigned long)(platform_uart_rx_bytes() - g_uart_rx_base),
            (unsigned long)(platform_uart_ore_count() - g_uart_ore_base));
-  g_uart.write_str(g_uart.ctx, line);
+  app_put(line);
   snprintf(line, sizeof(line), "I2C mpu_err=%lu\r\n", (unsigned long)g_mpu_err);
-  g_uart.write_str(g_uart.ctx, line);
+  app_put(line);
   snprintf(line, sizeof(line), "BTN edges=%lu accepted=%lu missed=%lu\r\n",
            (unsigned long)platform_btn_irq_edges(), (unsigned long)g_btn_accepted,
-           (unsigned long)g_btn_missed);
-  g_uart.write_str(g_uart.ctx, line);
+           (unsigned long)g_q_app_drop);
+  app_put(line);
+  /* ЛР4: нові рядки (формат рядків ЛР3 вище не змінено) */
+  snprintf(line, sizeof(line), "RTOS tick_hz=%lu lock=%s hog_ms=%lu btn_debounced=%lu i2c_lock_fail=%lu\r\n",
+           (unsigned long)configTICK_RATE_HZ, (g_lock_is_sem != 0U) ? "sem" : "mutex",
+           (unsigned long)g_hog_ms, (unsigned long)g_btn_debounced, (unsigned long)g_i2c_lock_fail);
+  app_put(line);
+  snprintf(line, sizeof(line), "RXQ len=%u drop=%lu max_fill=%lu\r\n", (unsigned)UART_RX_Q_LEN,
+           (unsigned long)(platform_uart_rx_q_drop() - g_rx_drop_base),
+           (unsigned long)platform_uart_rx_q_max());
+  app_put(line);
+}
+
+static void app_print_tasks(void)
+{
+  static const uint8_t prio[MAX_TASKS] = {PRIO_APP, PRIO_SENSOR, PRIO_CLI, PRIO_OLED, PRIO_PROBE, PRIO_HOG, 0U};
+  uint32_t dt_total = platform_perf_rt_counter() - g_rt_total_base;
+  char line[112];
+  for (uint32_t i = 0U; i < MAX_TASKS; i++)
+  {
+    TaskHandle_t h = g_rt_task[i];
+    if (h == NULL)
+    {
+      continue;
+    }
+    uint32_t run = ulTaskGetRunTimeCounter(h) - g_rt_base[i];
+    uint32_t pct10 = (dt_total > 0U) ? (uint32_t)(((uint64_t)run * 1000U) / dt_total) : 0U;
+    snprintf(line, sizeof(line), "TASK name=%s prio=%u run_us=%lu cpu_pct=%lu.%lu stack_free_min_words=%u\r\n",
+             pcTaskGetName(h), (unsigned)prio[i], (unsigned long)run,
+             (unsigned long)(pct10 / 10U), (unsigned long)(pct10 % 10U),
+             (unsigned)uxTaskGetStackHighWaterMark(h));
+    app_put(line);
+  }
+  snprintf(line, sizeof(line), "TASKS window_us=%lu\r\n", (unsigned long)dt_total);
+  app_put(line);
+}
+
+static void task_ovf(void *arg);
+static void app_os_command(const char *cmd)
+{
+  char line[96];
+  if (strcmp(cmd, "os lock mutex") == 0 || strcmp(cmd, "os lock sem") == 0)
+  {
+    g_lock_is_sem = (cmd[8] == 's') ? 1U : 0U;
+    app_put((g_lock_is_sem != 0U) ? "OK: lock=sem\r\n" : "OK: lock=mutex\r\n");
+  }
+  else if (strncmp(cmd, "os hog ", 7U) == 0)
+  {
+    uint32_t ms = 0U;
+    const char *p = &cmd[7];
+    while (*p >= '0' && *p <= '9')
+    {
+      ms = ms * 10U + (uint32_t)(*p++ - '0');
+    }
+    g_hog_ms = ms;
+    snprintf(line, sizeof(line), "OK: hog_ms=%lu\r\n", (unsigned long)ms);
+    app_put(line);
+  }
+  else if (strcmp(cmd, "os ctxsw") == 0)
+  {
+    for (uint32_t i = 0U; i < 100U; i++)
+    {
+      uint32_t t0 = platform_perf_now_us();
+      xTaskNotifyGive(g_h_probe); /* probe має вищий пріоритет: перемикання одразу */
+      perf_stat_add(&g_st_ctxsw, g_probe_t1 - t0);
+    }
+    (void)perf_stat_format(&g_st_ctxsw, line, sizeof(line));
+    app_put(line);
+  }
+  else if (strcmp(cmd, "os stackovf") == 0)
+  {
+    app_put("OK: ovf stack=40w\r\n");
+    (void)xTaskCreate(task_ovf, "ovf", STK_OVF, NULL, PRIO_OLED, NULL);
+  }
+  else
+  {
+    app_put("Unknown command. Type 'help'.\r\n");
+  }
 }
 
 static uint8_t app_parse_u32(const char *s, uint32_t *out)
@@ -261,39 +655,34 @@ static uint8_t app_parse_u32(const char *s, uint32_t *out)
 static uint8_t app_on_command(void *ctx, const char *cmd)
 {
   (void)ctx;
+  char line[112];
   if (strncmp(cmd, "set period ", 11U) == 0)
   {
-    /* ЛР3, §6.2 «пошук точки зламу»: зміна періоду тіку T3..T8 */
     uint32_t ms = 0U;
     if (app_parse_u32(&cmd[11], &ms) != 0U && ms >= 10U && ms <= 2000U)
     {
       g_tick_period_ms = ms;
       perf_period_init(&g_per_tick, "tick", ms * 1000U);
-      char line[48];
       snprintf(line, sizeof(line), "OK: period_ms=%lu\r\n", (unsigned long)ms);
-      g_uart.write_str(g_uart.ctx, line);
+      app_put(line);
     }
     else
     {
-      g_uart.write_str(g_uart.ctx, "ERR: expected 10..2000\r\n");
+      app_put("ERR: expected 10..2000\r\n");
     }
     return 1U;
   }
   if (strcmp(cmd, "fault mpu on") == 0 || strcmp(cmd, "fault mpu off") == 0)
   {
-    /* ЛР3, §6.2 «відмова пристрою»: читання MPU6050 спрямовується на вільну адресу 0x69,
-     * шина відповідає NACK. Зависання шини (timeout 100 мс) у Wokwi відтворити неможливо. */
     g_fault_mpu = (cmd[11] == 'n') ? 1U : 0U;
     g_mpu.addr7 = (g_fault_mpu != 0U) ? BOARD_NACK_TEST_ADDR7 : BOARD_MPU6050_ADDR7;
-    g_uart.write_str(g_uart.ctx, (g_fault_mpu != 0U) ? "OK: fault mpu ON\r\n" : "OK: fault mpu OFF\r\n");
+    app_put((g_fault_mpu != 0U) ? "OK: fault mpu ON\r\n" : "OK: fault mpu OFF\r\n");
     return 1U;
   }
   if (strcmp(cmd, "load oled on") == 0 || strcmp(cmd, "load oled off") == 0)
   {
-    /* ЛР3, сценарій S3 (docs/tasks.md, H3): довга операція в кожному тіку — рядок LDR
-     * на OLED перемальовується щотіку (~97 мс), як за шумного датчика освітленості. */
     g_load_oled = (cmd[11] == 'n') ? 1U : 0U;
-    g_uart.write_str(g_uart.ctx, (g_load_oled != 0U) ? "OK: load oled ON\r\n" : "OK: load oled OFF\r\n");
+    app_put((g_load_oled != 0U) ? "OK: load oled ON\r\n" : "OK: load oled OFF\r\n");
     return 1U;
   }
   if (strcmp(cmd, "evt") == 0)
@@ -301,47 +690,361 @@ static uint8_t app_on_command(void *ctx, const char *cmd)
     evt_log_dump(&g_evt, &g_uart, FW_GIT_HASH);
     return 1U;
   }
+  if (strcmp(cmd, "evt clear") == 0)
+  {
+    taskENTER_CRITICAL();
+    evt_log_init(&g_evt);
+    taskEXIT_CRITICAL();
+    app_put("OK: event log cleared\r\n");
+    return 1U;
+  }
   if (strcmp(cmd, "mem") == 0)
   {
-    /* ЛР3, §5.4: виміряна глибина стека (stack painting) і межа heap */
-    char line[112];
+    /* stack_* — стек переривань (MSP) після старту ядра; стеки задач — команда tasks */
     snprintf(line, sizeof(line), "MEM stack_used=%lu stack_reserved=%lu heap_used=%lu heap_reserved=%lu\r\n",
              (unsigned long)platform_stack_used_bytes(),
              (unsigned long)platform_stack_reserved_bytes(),
              (unsigned long)platform_heap_used_bytes(),
              (unsigned long)platform_heap_reserved_bytes());
-    g_uart.write_str(g_uart.ctx, line);
+    app_put(line);
     return 1U;
   }
-  if (strcmp(cmd, "evt clear") == 0)
+  if (strcmp(cmd, "tasks") == 0)
   {
-    evt_log_init(&g_evt);
-    g_uart.write_str(g_uart.ctx, "OK: event log cleared\r\n");
+    app_print_tasks();
+    return 1U;
+  }
+  if (strcmp(cmd, "heap") == 0)
+  {
+    snprintf(line, sizeof(line), "HEAP free=%u min_ever_free=%u total=%u\r\n",
+             (unsigned)xPortGetFreeHeapSize(), (unsigned)xPortGetMinimumEverFreeHeapSize(),
+             (unsigned)configTOTAL_HEAP_SIZE);
+    app_put(line);
+    return 1U;
+  }
+  if (strcmp(cmd, "trace on") == 0)
+  {
+    g_trace_n = 0U;
+    g_trace_on = 1U;
+    app_put("OK: trace on\r\n");
+    return 1U;
+  }
+  if (strcmp(cmd, "trace off") == 0 || strcmp(cmd, "trace") == 0)
+  {
+    g_trace_on = 0U;
+    uint32_t n = g_trace_n;
+    for (uint32_t i = 0U; i < n; i++)
+    {
+      snprintf(line, sizeof(line), "TRACE i=%lu t_us=%lu task=%s\r\n", (unsigned long)i,
+               (unsigned long)g_trace[i].t_us, g_trace[i].name);
+      app_put(line);
+    }
+    return 1U;
+  }
+  if (strncmp(cmd, "os ", 3U) == 0)
+  {
+    app_os_command(cmd);
     return 1U;
   }
   return 0U;
 }
 
-static void app_render_oled(const Recorder *r, uint16_t ldr_raw)
+/* ---------------- Задачі ---------------- */
+
+static void oled_render(const oled_snap_t *s)
 {
   char line[SSD1306_MAX_COLS + 1U];
   (void)ssd1306_draw_line(&g_oled, 0U, "INCIDENT RECORDER");
-  snprintf(line, sizeof(line), "ST:%-8s EV:%u", rec_state_str(r->state), (unsigned int)r->total_events);
+  snprintf(line, sizeof(line), "ST:%-8s EV:%u", rec_state_str((RecState)s->state), (unsigned int)s->total_events);
   (void)ssd1306_draw_line(&g_oled, 2U, line);
-
-  const RecEvent *last = rec_get_last_event(r);
-  if (last != NULL)
+  if (s->has_last != 0U)
   {
-    snprintf(line, sizeof(line), "LAST:%-5s #%u", rec_trigger_str(last->trigger), (unsigned int)last->id);
+    snprintf(line, sizeof(line), "LAST:%-5s #%u", rec_trigger_str((RecTrigger)s->last_trig), (unsigned int)s->last_id);
   }
   else
   {
     snprintf(line, sizeof(line), "LAST:NONE");
   }
   (void)ssd1306_draw_line(&g_oled, 4U, line);
-
-  snprintf(line, sizeof(line), "LDR:%-4u dA:%lu", (unsigned int)ldr_raw, (unsigned long)r->last_delta_acc);
+  snprintf(line, sizeof(line), "LDR:%-4u dA:%lu", (unsigned int)s->ldr, (unsigned long)s->delta_acc);
   (void)ssd1306_draw_line(&g_oled, 6U, line);
+}
+
+/* oled (пріоритет 1): довга операція, яку витісняють усі інші задачі */
+static void task_oled(void *arg)
+{
+  (void)arg;
+  oled_snap_t s;
+  for (;;)
+  {
+    (void)xQueueReceive(g_q_oled, &s, portMAX_DELAY);
+    uint32_t t0 = platform_perf_now_us();
+    if (g_load_oled != 0U)
+    {
+      g_oled.cache_valid[6] = 0U; /* S3: рядок LDR перемальовується щоразу */
+    }
+    oled_render(&s);
+    uint32_t t1 = platform_perf_now_us();
+    perf_stat_add(&g_st_oled, t1 - t0);
+    if ((t1 - t0) > 5000U)
+    {
+      app_evt(EVT_OLED_START, t0);
+      app_evt(EVT_OLED_DONE, t1);
+    }
+  }
+}
+
+/* sensor (пріоритет 3): строгий період через xTaskDelayUntil */
+static void task_sensor(void *arg)
+{
+  (void)arg;
+  uint32_t err_run = 0U;
+  TickType_t last = xTaskGetTickCount();
+  for (;;)
+  {
+    xTaskDelayUntil(&last, pdMS_TO_TICKS(g_tick_period_ms));
+    platform_probe_tick_on();
+    uint32_t t_tick = platform_perf_now_us();
+    perf_period_mark(&g_per_tick, t_tick); /* джитер — одразу після пробудження */
+
+    app_ev_t e;
+    memset(&e, 0, sizeof(e));
+    e.type = APP_EV_SAMPLE;
+    e.t_us = t_tick;
+    mpu6050_raw_t acc = {0, 0, 0};
+    bus_status_t st = mpu6050_read_accel_raw(&g_mpu, &acc);
+    if (st != BUS_OK)
+    {
+      g_mpu_err++;
+      err_run++;
+      acc.ax = g_last.ax; /* попереднє значення лишається */
+      acc.ay = g_last.ay;
+      acc.az = g_last.az;
+    }
+    else
+    {
+      if (err_run >= FAULT_ERR_LIMIT)
+      {
+        app_put("[FAULT] MPU6050 recovered\r\n");
+      }
+      err_run = 0U;
+    }
+    if (err_run == FAULT_ERR_LIMIT)
+    {
+      app_put("[FAULT] MPU6050 not responding\r\n");
+    }
+    (void)ldr_read_raw(&g_ldr, &e.ldr);
+    e.ax = acc.ax;
+    e.ay = acc.ay;
+    e.az = acc.az;
+    uint32_t t1 = platform_perf_now_us();
+    perf_stat_add(&g_st_sensors, t1 - t_tick);
+
+    if (xQueueSend(g_q_app, &e, 0) != pdTRUE)
+    {
+      g_q_app_drop++;
+    }
+
+    /* Завантаження CPU: усе, крім часу idle, за вікно 1 с */
+    uint32_t idle = ulTaskGetIdleRunTimeCounter();
+    uint32_t now = platform_perf_now_us();
+    uint32_t dt = now - g_load_prev_t;
+    uint32_t di = idle - g_load_prev_idle;
+    perf_load_add_busy(&g_load, (dt > di) ? (dt - di) : 0U);
+    (void)perf_load_update(&g_load, now);
+    g_load_prev_t = now;
+    g_load_prev_idle = idle;
+
+    platform_probe_tick_off();
+    perf_stat_add(&g_st_tick, now - t_tick);
+  }
+}
+
+/* app (пріоритет 4): власник автомата станів; реагує на кнопку одразу після EXTI */
+static void task_app(void *arg)
+{
+  (void)arg;
+  uint8_t blink = 0U;
+  app_ev_t e;
+  for (;;)
+  {
+    (void)xQueueReceive(g_q_app, &e, portMAX_DELAY);
+    uint32_t t_start = platform_perf_now_us();
+    uint32_t now_ms = platform_tick_ms();
+
+    (void)xSemaphoreTake(g_mtx_rec, portMAX_DELAY);
+    RecState prev_state = g_rec.state;
+    uint8_t new_ev = 0U;
+    uint8_t accepted = 0U;
+    if (e.type == APP_EV_BTN)
+    {
+      perf_stat_add(&g_st_isr_task, t_start - e.t_us);
+      uint32_t prev_btn_ms = g_rec.btn_last_ms;
+      (void)rec_step(&g_rec, now_ms, g_last.ax, g_last.ay, g_last.az, g_last.ldr, 1U);
+      g_rec.btn_prev = 0U; /* фронт дає EXTI; рівень кнопки не потрібен */
+      accepted = (g_rec.btn_last_ms != prev_btn_ms || prev_state != g_rec.state) ? 1U : 0U;
+      platform_btn_irq_clear();
+    }
+    else
+    {
+      g_last = e;
+      new_ev = rec_step(&g_rec, now_ms, e.ax, e.ay, e.az, e.ldr, 0U);
+      blink ^= 1U;
+    }
+    uint32_t t0 = platform_perf_now_us();
+    perf_stat_add(&g_st_rec, t0 - t_start);
+
+    if (e.type == APP_EV_BTN)
+    {
+      app_evt(EVT_BTN_PRESS, e.t_us);
+      if (accepted != 0U)
+      {
+        perf_stat_add(&g_st_btn_accept, t0 - e.t_us);
+        app_evt(EVT_BTN_ACCEPT, t0);
+        g_btn_accepted++;
+      }
+      else
+      {
+        g_btn_debounced++; /* відсічено антибрязкотом 250 мс (FR-5) */
+      }
+    }
+
+    /* T7: світлодіоди — одразу, до повідомлення */
+    uint8_t arm_led = (g_rec.state == REC_STATE_ARMED || g_rec.state == REC_STATE_ALERT) ? 1U : 0U;
+    uint8_t alert_led = (g_rec.state == REC_STATE_ALERT && blink != 0U) ? 1U : 0U;
+    platform_leds_set(arm_led, alert_led);
+    uint32_t t1 = platform_perf_now_us();
+    perf_stat_add(&g_st_leds, t1 - t0);
+    if (accepted != 0U)
+    {
+      perf_stat_add(&g_st_btn_led, t1 - e.t_us);
+      app_evt(EVT_LED_UPDATE, t1);
+    }
+
+    oled_snap_t s;
+    s.state = (uint8_t)g_rec.state;
+    s.total_events = g_rec.total_events;
+    const RecEvent *last = rec_get_last_event(&g_rec);
+    s.has_last = (last != NULL) ? 1U : 0U;
+    s.last_trig = (last != NULL) ? (uint8_t)last->trigger : 0U;
+    s.last_id = (last != NULL) ? last->id : 0U;
+    s.ldr = g_last.ldr;
+    s.delta_acc = g_rec.last_delta_acc;
+
+    char msg[112];
+    msg[0] = '\0';
+    if (new_ev != 0U && last != NULL)
+    {
+      app_evt(EVT_ALERT, t1);
+      snprintf(msg, sizeof(msg), "[ALERT #%u] t=%lu ms | TRIG=%s | dACC=%lu | LDR=%u\r\n",
+               (unsigned int)last->id, (unsigned long)last->uptime_ms,
+               rec_trigger_str(last->trigger), (unsigned long)last->delta_acc,
+               (unsigned int)last->ldr);
+    }
+    else if (g_rec.state != prev_state)
+    {
+      snprintf(msg, sizeof(msg), "[STATE] %s -> %s\r\n",
+               rec_state_str(prev_state), rec_state_str(g_rec.state));
+    }
+    (void)xSemaphoreGive(g_mtx_rec);
+
+    (void)xQueueOverwrite(g_q_oled, &s); /* oled перемалює, коли отримає процесор */
+
+    if (msg[0] != '\0')
+    {
+      uint32_t tm = platform_perf_now_us();
+      app_put(msg); /* блокувальна передача, як у ЛР3 */
+      perf_stat_add(&g_st_msg, platform_perf_now_us() - tm);
+    }
+  }
+}
+
+/* cli (пріоритет 2): блокується до появи байта в черзі RX */
+static void task_cli(void *arg)
+{
+  (void)arg;
+  /* Старт: самоперевірка і банер (стек задачі cli найбільший) */
+  app_put("\r\n=== STM32 Incident Recorder (v4.0 freertos) FW git=" FW_GIT_HASH " ===\r\n");
+  (void)selftest_run(&g_mpu, &g_oled, &g_ldr, &g_uart, NULL);
+  app_put("[BOOT] MPU=0x68 | State=DISARMED | Type 'help' or press BTN\r\n"); /* як у ЛР3 */
+  app_perf_reset();
+
+  for (;;)
+  {
+    platform_uart_wait_rx();
+    uint32_t t0 = platform_perf_now_us();
+    (void)xSemaphoreTake(g_mtx_rec, portMAX_DELAY);
+    app_ev_t s = g_last;
+    (void)xSemaphoreGive(g_mtx_rec);
+    uint32_t rx = cli_poll(&g_cli, &g_rec, platform_tick_ms(), s.ax, s.ay, s.az, s.ldr);
+    if (rx != 0U)
+    {
+      perf_stat_add(&g_st_cli, platform_perf_now_us() - t0);
+    }
+  }
+}
+
+/* probe (пріоритет 5): вимір перемикання контексту (os ctxsw) */
+static void task_probe(void *arg)
+{
+  (void)arg;
+  for (;;)
+  {
+    (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    g_probe_t1 = platform_perf_now_us();
+  }
+}
+
+/* hog (пріоритет 2): навантаження середнього пріоритету для сценаріїв інверсії і голодування */
+static void task_hog(void *arg)
+{
+  (void)arg;
+  for (;;)
+  {
+    uint32_t ms = g_hog_ms;
+    if (ms == 0U)
+    {
+      vTaskDelay(pdMS_TO_TICKS(100U));
+      continue;
+    }
+    uint32_t t0 = platform_perf_now_us();
+    while ((platform_perf_now_us() - t0) < (ms * 1000U))
+    {
+      /* активне очікування: задача не блокується */
+    }
+    if (ms < 500U)
+    {
+      vTaskDelay(pdMS_TO_TICKS(500U - ms));
+    }
+  }
+}
+
+/* ovf: навмисне переповнення стека (os stackovf) */
+static uint32_t ovf_recurse(uint32_t depth)
+{
+  volatile uint8_t buf[48];
+  buf[0] = (uint8_t)depth;
+  return (depth == 0U) ? buf[0] : (ovf_recurse(depth - 1U) + buf[0]);
+}
+
+static void task_ovf(void *arg)
+{
+  (void)arg;
+  for (;;)
+  {
+    (void)ovf_recurse(8U);
+    vTaskDelay(pdMS_TO_TICKS(10U));
+  }
+}
+
+static void app_create(TaskFunction_t f, const char *name, uint16_t words, UBaseType_t prio, TaskHandle_t *h)
+{
+  if (xTaskCreate(f, name, words, NULL, prio, h) != pdPASS)
+  {
+    platform_uart_panic_str("FATAL task create failed: ");
+    platform_uart_panic_str(name);
+    platform_uart_panic_str("\r\n");
+  }
 }
 /* USER CODE END 0 */
 
@@ -353,7 +1056,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-  platform_stack_paint(); /* ЛР3, §5.4: фарбування стека — до будь-яких інших викликів */
+  platform_stack_paint(); /* ЛР3, §5.4: фарбування стека (MSP) — до будь-яких інших викликів */
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -380,39 +1083,49 @@ int main(void)
   /* USER CODE BEGIN 2 */
   platform_perf_init();
   platform_io_init();
-  platform_btn_irq_init();
   evt_log_init(&g_evt);
-  platform_i2c_bind(&g_i2c, &hi2c1);
+  platform_i2c_bind(&g_i2c_raw, &hi2c1);
+  bind_locked_buses();
   platform_adc_bind(&g_adc, &hadc1);
   platform_uart_bind(&g_uart, &huart2);
 
   uint8_t mpu_id = 0U;
   (void)mpu6050_init(&g_mpu, &g_i2c, BOARD_MPU6050_ADDR7, &mpu_id);
-  (void)ssd1306_init(&g_oled, &g_i2c, BOARD_SSD1306_ADDR7);
+  (void)ssd1306_init(&g_oled, &g_i2c_oled, BOARD_SSD1306_ADDR7);
   (void)ldr_init(&g_ldr, &g_adc, LDR_DEFAULT_VREF_MV);
-
-  g_uart.write_str(g_uart.ctx, "\r\n=== STM32 Incident Recorder (v3.0 superloop) FW git=" FW_GIT_HASH " ===\r\n");
-  (void)selftest_run(&g_mpu, &g_oled, &g_ldr, &g_uart, NULL);
-
   rec_init(&g_rec);
-  CliCallbacks cbs = {NULL, app_on_selftest, app_on_diag_nack, app_on_stats, app_on_command};
+  CliCallbacks cbs = {NULL, app_on_selftest, app_on_diag_nack, app_on_stats, app_on_command, app_cli_lock};
   cli_init(&g_cli, &g_uart, &cbs);
+  perf_stat_init(&g_st_os_tick, "os_tick");
+  perf_stat_init(&g_st_ctxsw, "ctx_switch");
 
-  mpu6050_raw_t acc = {0, 0, 0};
-  uint16_t ldr_val = 0U;
-  (void)mpu6050_read_accel_raw(&g_mpu, &acc);
-  (void)ldr_read_raw(&g_ldr, &ldr_val);
-  app_render_oled(&g_rec, ldr_val);
+  /* Об'єкти ядра створюються до старту планувальника (методичка ЛР4, п. 3) */
+  g_q_app = xQueueCreate(Q_APP_LEN, sizeof(app_ev_t));
+  g_q_oled = xQueueCreate(1U, sizeof(oled_snap_t));
+  g_mtx_rec = xSemaphoreCreateMutex();
+  g_mtx_i2c = xSemaphoreCreateMutex();
+  g_sem_i2c = xSemaphoreCreateBinary();
+  if (g_sem_i2c != NULL)
+  {
+    (void)xSemaphoreGive(g_sem_i2c);
+  }
+  if (g_q_app == NULL || g_q_oled == NULL || g_mtx_rec == NULL || g_mtx_i2c == NULL || g_sem_i2c == NULL)
+  {
+    platform_uart_panic_str("FATAL kernel object create failed\r\n");
+  }
+  platform_uart_rtos_init(UART_RX_Q_LEN);
+  platform_btn_irq_init();
 
-  char boot_msg[96];
-  snprintf(boot_msg, sizeof(boot_msg),
-           "[BOOT] MPU=0x%02X | State=%s | Type 'help' or press BTN\r\n",
-           (unsigned int)mpu_id, rec_state_str(g_rec.state));
-  g_uart.write_str(g_uart.ctx, boot_msg);
+  app_create(task_app, "app", STK_APP, PRIO_APP, &g_h_app);
+  app_create(task_sensor, "sensor", STK_SENSOR, PRIO_SENSOR, &g_h_sensor);
+  app_create(task_cli, "cli", STK_CLI, PRIO_CLI, &g_h_cli);
+  app_create(task_oled, "oled", STK_OLED, PRIO_OLED, &g_h_oled);
+  app_create(task_probe, "probe", STK_PROBE, PRIO_PROBE, &g_h_probe);
+  app_create(task_hog, "hog", STK_HOG, PRIO_HOG, &g_h_hog);
 
-  app_perf_reset();
-  uint32_t last_sample_ms = 0U;
-  uint8_t blink = 0U;
+  /* uwTick рахує мілісекунди і за configTICK_RATE_HZ != 1000 */
+  uwTickFreq = (HAL_TickFreqTypeDef)(1000U / configTICK_RATE_HZ);
+  vTaskStartScheduler();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -422,136 +1135,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    uint32_t t_loop = platform_perf_now_us();
-    uint32_t now_ms = platform_tick_ms();
-
-    /* T1/T2: прийом байтів і команди CLI (у статистику — лише якщо були байти).
-     * Початок збігається з початком ітерації: окреме читання часу не потрібне. */
-    uint32_t t0 = t_loop;
-    uint32_t rx = cli_poll(&g_cli, &g_rec, now_ms, acc.ax, acc.ay, acc.az, ldr_val);
-    if (rx != 0U)
-    {
-      uint32_t dt = platform_perf_now_us() - t0;
-      perf_stat_add(&g_st_cli, dt);
-      perf_load_add_busy(&g_load, dt);
-    }
-
-    if ((now_ms - last_sample_ms) >= g_tick_period_ms)
-    {
-      last_sample_ms = now_ms;
-      platform_probe_tick_on(); /* службовий пін: початок тіку (методичка, §5.3) */
-      uint32_t t_tick = platform_perf_now_us();
-      perf_period_mark(&g_per_tick, t_tick);
-
-      /* T3: датчики */
-      t0 = t_tick;
-      if (mpu6050_read_accel_raw(&g_mpu, &acc) != BUS_OK)
-      {
-        g_mpu_err++; /* попереднє значення acc лишається */
-      }
-      (void)ldr_read_raw(&g_ldr, &ldr_val);
-      uint32_t t1 = platform_perf_now_us();
-      perf_stat_add(&g_st_sensors, t1 - t0);
-
-      /* T4 (+T5 кнопка): автомат станів, детекція, журнал */
-      RecState prev_state = g_rec.state;
-      uint8_t new_ev = rec_step(&g_rec, now_ms, acc.ax, acc.ay, acc.az, ldr_val, platform_btn_read());
-      t0 = platform_perf_now_us();
-      perf_stat_add(&g_st_rec, t0 - t1);
-
-      /* T5: затримка реакції на кнопку (момент фронту — з EXTI) */
-      uint32_t t_press = 0U;
-      uint8_t released = 0U;
-      if (platform_btn_irq_peek(&t_press, &released) != 0U)
-      {
-        if (g_rec.btn_last_ms == now_ms) /* rec_step() прийняв натискання в цьому тіку */
-        {
-          perf_stat_add(&g_st_btn_accept, t0 - t_press);
-          evt_log_add(&g_evt, EVT_BTN_PRESS, t_press);
-          evt_log_add(&g_evt, EVT_BTN_ACCEPT, t0);
-          g_btn_accepted++;
-          g_btn_wait_led = 1U;
-          g_btn_t_press = t_press;
-          platform_btn_irq_clear();
-        }
-        else if (released != 0U) /* відпущено до того, як цикл його побачив */
-        {
-          evt_log_add(&g_evt, EVT_BTN_PRESS, t_press);
-          evt_log_add(&g_evt, EVT_BTN_MISSED, t0);
-          g_btn_missed++;
-          platform_btn_irq_clear();
-        }
-      }
-      if (new_ev != 0U)
-      {
-        evt_log_add(&g_evt, EVT_ALERT, t0);
-      }
-
-      /* T6: повідомлення */
-      uint8_t sent = 0U;
-      if (new_ev != 0U)
-      {
-        const RecEvent *ev = rec_get_last_event(&g_rec);
-        char msg[112];
-        snprintf(msg, sizeof(msg),
-                 "[ALERT #%u] t=%lu ms | TRIG=%s | dACC=%lu | LDR=%u\r\n",
-                 (unsigned int)ev->id, (unsigned long)ev->uptime_ms,
-                 rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc,
-                 (unsigned int)ev->ldr);
-        g_uart.write_str(g_uart.ctx, msg);
-        sent = 1U;
-      }
-      else if (g_rec.state != prev_state)
-      {
-        char msg[80];
-        snprintf(msg, sizeof(msg), "[STATE] %s -> %s\r\n",
-                 rec_state_str(prev_state), rec_state_str(g_rec.state));
-        g_uart.write_str(g_uart.ctx, msg);
-        sent = 1U;
-      }
-      t1 = platform_perf_now_us();
-      if (sent != 0U)
-      {
-        perf_stat_add(&g_st_msg, t1 - t0);
-      }
-
-      /* T7: світлодіоди */
-      blink ^= 1U;
-      uint8_t arm_led = (g_rec.state == REC_STATE_ARMED || g_rec.state == REC_STATE_ALERT) ? 1U : 0U;
-      uint8_t alert_led = (g_rec.state == REC_STATE_ALERT && blink != 0U) ? 1U : 0U;
-      platform_leds_set(arm_led, alert_led);
-      t0 = platform_perf_now_us();
-      perf_stat_add(&g_st_leds, t0 - t1);
-      if (g_btn_wait_led != 0U)
-      {
-        perf_stat_add(&g_st_btn_led, t0 - g_btn_t_press);
-        evt_log_add(&g_evt, EVT_LED_UPDATE, t0);
-        g_btn_wait_led = 0U;
-      }
-      /* T8: OLED */
-      if (g_load_oled != 0U)
-      {
-        g_oled.cache_valid[6] = 0U; /* S3: рядок LDR вважається зміненим — перемалювати */
-      }
-      app_render_oled(&g_rec, ldr_val);
-      t1 = platform_perf_now_us();
-      platform_probe_tick_off(); /* службовий пін: кінець тіку */
-      perf_stat_add(&g_st_oled, t1 - t0);
-      if ((t1 - t0) > 5000U)
-      {
-        evt_log_add(&g_evt, EVT_OLED_START, t0);
-        evt_log_add(&g_evt, EVT_OLED_DONE, t1);
-      }
-
-      uint32_t dt_tick = t1 - t_tick;
-      perf_stat_add(&g_st_tick, dt_tick);
-      perf_load_add_busy(&g_load, dt_tick);
-    }
-
-    /* Одне читання часу на кінець ітерації — і для завантаження, і для тривалості циклу */
-    uint32_t t_end = platform_perf_now_us();
-    (void)perf_load_update(&g_load, t_end);
-    perf_stat_add(&g_st_loop, t_end - t_loop);
+    /* Сюди потрапляємо лише якщо ядру не вистачило heap для задачі idle */
   }
   /* USER CODE END 3 */
 }

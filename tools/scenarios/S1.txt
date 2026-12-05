@@ -1,0 +1,9 @@
+# S1 — простій (ЛР3 і ЛР4 однаково). Нічого не натискати.
+cmd stats reset
+cmd evt clear
+wait 60
+cmd stats
+cmd evt
+cmd mem
+cmd tasks
+cmd heap

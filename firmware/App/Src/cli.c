@@ -10,6 +10,23 @@ static void cli_write(const Cli *c, const char *s)
   }
 }
 
+static void cli_lock(const Cli *c, uint8_t take)
+{
+  if (c->cb.lock != NULL)
+  {
+    c->cb.lock(c->cb.ctx, take);
+  }
+}
+
+static uint8_t cli_uses_recorder(const char *cmd)
+{
+  return (strcmp(cmd, "status") == 0 || strcmp(cmd, "arm") == 0 ||
+          strcmp(cmd, "disarm") == 0 || strcmp(cmd, "ack") == 0 ||
+          strcmp(cmd, "log") == 0 || strcmp(cmd, "clear") == 0 ||
+          strncmp(cmd, "set shock ", 10U) == 0 ||
+          strncmp(cmd, "set light ", 10U) == 0) ? 1U : 0U;
+}
+
 static uint8_t parse_u32(const char *s, uint32_t *out)
 {
   if (s == NULL || *s < '0' || *s > '9')
@@ -50,7 +67,9 @@ static void cli_print_help(const Cli *c)
             "  set light <n>   - set light threshold (50..4000)\r\n"
             "  set period <ms> - tick period for load tests (10..2000, default 200)\r\n"
             "  fault mpu on|off - inject I2C fault (MPU6050 read -> 0x69, NACK)\r\n"
-            "  load oled on|off - redraw OLED LDR line every tick (scenario S3)\r\n");
+            "  load oled on|off - redraw OLED LDR line every tick (scenario S3)\r\n"
+            "  tasks / heap / trace on|off - RTOS stats\r\n"
+            "  os lock mutex|sem|hog <ms>|ctxsw|stackovf\r\n");
 }
 
 static void cli_print_log(const Cli *c, const Recorder *r)
@@ -100,6 +119,12 @@ static void cli_exec(Cli *c, Recorder *r, uint32_t now_ms,
     {
       c->buf[i] = (char)(c->buf[i] + ('a' - 'A'));
     }
+  }
+
+  uint8_t locked = cli_uses_recorder(c->buf);
+  if (locked != 0U)
+  {
+    cli_lock(c, 1U);
   }
 
   if (strcmp(c->buf, "help") == 0)
@@ -204,6 +229,11 @@ static void cli_exec(Cli *c, Recorder *r, uint32_t now_ms,
   else if (c->cb.on_command == NULL || c->cb.on_command(c->cb.ctx, c->buf) == 0U)
   {
     cli_write(c, "Unknown command. Type 'help'.\r\n");
+  }
+
+  if (locked != 0U)
+  {
+    cli_lock(c, 0U);
   }
 }
 
