@@ -99,7 +99,7 @@ typedef struct
 #define STK_OLED 192U
 #define STK_PROBE 64U
 #define STK_HOG 64U
-#define STK_OVF 40U /* навмисно замалий стек для сценарію os stackovf */
+#define STK_OVF 64U /* навмисно замалий стек для сценарію os stackovf */
 
 #define Q_APP_LEN 8U
 #define UART_RX_Q_LEN 64U
@@ -143,6 +143,8 @@ static SemaphoreHandle_t g_mtx_rec;  /* Recorder: app <-> cli */
 static SemaphoreHandle_t g_mtx_i2c;  /* шина I2C1: м'ютекс (успадкування пріоритету) */
 static SemaphoreHandle_t g_sem_i2c;  /* шина I2C1: двійковий семафор (сценарій інверсії) */
 static volatile uint8_t g_lock_is_sem; /* 0 — м'ютекс, 1 — семафор (os lock) */
+static volatile TaskHandle_t g_i2c_owner; /* діагностика: хто зараз тримає замок шини */
+static volatile uint8_t g_oled_stage;     /* діагностика: 0 — чекає знімок, 1 — малює */
 
 /* Стан, спільний між задачами лише через копії */
 static app_ev_t g_last;          /* остання вибірка (під g_mtx_rec) */
@@ -218,6 +220,7 @@ static uint8_t i2c_lock(void)
     g_i2c_lock_fail++;
     return 0U;
   }
+  g_i2c_owner = xTaskGetCurrentTaskHandle();
   if (is_sensor != 0U)
   {
     perf_stat_add(&g_st_i2c_wait, platform_perf_now_us() - t0); /* скільки sensor чекав шину */
@@ -229,6 +232,7 @@ static void i2c_unlock(void)
 {
   if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
   {
+    g_i2c_owner = NULL;
     (void)xSemaphoreGive((g_lock_is_sem != 0U) ? g_sem_i2c : g_mtx_i2c);
   }
 }
@@ -555,9 +559,11 @@ static void app_on_stats(void *ctx, uint8_t reset)
            (unsigned long)g_q_app_drop);
   app_put(line);
   /* ЛР4: нові рядки (формат рядків ЛР3 вище не змінено) */
-  snprintf(line, sizeof(line), "RTOS tick_hz=%lu lock=%s hog_ms=%lu btn_debounced=%lu i2c_lock_fail=%lu\r\n",
+  TaskHandle_t own = g_i2c_owner;
+  snprintf(line, sizeof(line), "RTOS tick_hz=%lu lock=%s hog_ms=%lu btn_debounced=%lu i2c_lock_fail=%lu i2c_owner=%s oled_stage=%u\r\n",
            (unsigned long)configTICK_RATE_HZ, (g_lock_is_sem != 0U) ? "sem" : "mutex",
-           (unsigned long)g_hog_ms, (unsigned long)g_btn_debounced, (unsigned long)g_i2c_lock_fail);
+           (unsigned long)g_hog_ms, (unsigned long)g_btn_debounced, (unsigned long)g_i2c_lock_fail,
+           (own != NULL) ? pcTaskGetName(own) : "none", (unsigned)g_oled_stage);
   app_put(line);
   snprintf(line, sizeof(line), "RXQ len=%u drop=%lu max_fill=%lu\r\n", (unsigned)UART_RX_Q_LEN,
            (unsigned long)(platform_uart_rx_q_drop() - g_rx_drop_base),
@@ -607,6 +613,7 @@ static void app_os_command(const char *cmd)
       ms = ms * 10U + (uint32_t)(*p++ - '0');
     }
     g_hog_ms = ms;
+    xTaskNotifyGive(g_h_hog); /* розбудити hog, якщо він спить */
     snprintf(line, sizeof(line), "OK: hog_ms=%lu\r\n", (unsigned long)ms);
     app_put(line);
   }
@@ -623,7 +630,7 @@ static void app_os_command(const char *cmd)
   }
   else if (strcmp(cmd, "os stackovf") == 0)
   {
-    app_put("OK: ovf stack=40w\r\n");
+    app_put("OK: ovf stack=64w\r\n");
     (void)xTaskCreate(task_ovf, "ovf", STK_OVF, NULL, PRIO_OLED, NULL);
   }
   else
@@ -777,7 +784,9 @@ static void task_oled(void *arg)
   oled_snap_t s;
   for (;;)
   {
+    g_oled_stage = 0U;
     (void)xQueueReceive(g_q_oled, &s, portMAX_DELAY);
+    g_oled_stage = 1U;
     uint32_t t0 = platform_perf_now_us();
     if (g_load_oled != 0U)
     {
@@ -995,7 +1004,10 @@ static void task_probe(void *arg)
   }
 }
 
-/* hog (пріоритет 2): навантаження середнього пріоритету для сценаріїв інверсії і голодування */
+/* hog (пріоритет 2): навантаження середнього пріоритету для сценаріїв інверсії і голодування.
+ * Без навантаження (os hog 0) задача спить до команди і не з'являється в trace.
+ * Активне очікування рахує тіки ядра, а не platform_perf_now_us(): мільйони читань
+ * мікросекундного годинника сповільнювали симуляцію Wokwi в кілька разів. */
 static void task_hog(void *arg)
 {
   (void)arg;
@@ -1004,11 +1016,11 @@ static void task_hog(void *arg)
     uint32_t ms = g_hog_ms;
     if (ms == 0U)
     {
-      vTaskDelay(pdMS_TO_TICKS(100U));
+      (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY); /* будить команда os hog */
       continue;
     }
-    uint32_t t0 = platform_perf_now_us();
-    while ((platform_perf_now_us() - t0) < (ms * 1000U))
+    TickType_t t0 = xTaskGetTickCount();
+    while ((xTaskGetTickCount() - t0) < pdMS_TO_TICKS(ms))
     {
       /* активне очікування: задача не блокується */
     }
@@ -1019,20 +1031,26 @@ static void task_hog(void *arg)
   }
 }
 
-/* ovf: навмисне переповнення стека (os stackovf) */
-static uint32_t ovf_recurse(uint32_t depth)
+/* ovf: навмисне переповнення стека (os stackovf). Глибина рекурсії зростає на один
+ * кадр за ітерацію, тому стек виходить за межу поступово: кадр, що вперше зачепить
+ * контрольну зону (configCHECK_FOR_STACK_OVERFLOW = 2), буде виявлено при найближчому
+ * перемиканні (vTaskDelay), поки пошкоджено лише кілька байтів за межею. */
+static __attribute__((noinline)) uint32_t ovf_fill(uint32_t depth)
 {
-  volatile uint8_t buf[48];
-  buf[0] = (uint8_t)depth;
-  return (depth == 0U) ? buf[0] : (ovf_recurse(depth - 1U) + buf[0]);
+  volatile uint8_t buf[8];
+  for (uint32_t i = 0U; i < sizeof(buf); i++)
+  {
+    buf[i] = 0x5AU;
+  }
+  return (depth == 0U) ? buf[0] : (ovf_fill(depth - 1U) + buf[7]); /* не хвостовий виклик */
 }
 
 static void task_ovf(void *arg)
 {
   (void)arg;
-  for (;;)
+  for (uint32_t d = 0U;; d++)
   {
-    (void)ovf_recurse(8U);
+    (void)ovf_fill(d);
     vTaskDelay(pdMS_TO_TICKS(10U));
   }
 }

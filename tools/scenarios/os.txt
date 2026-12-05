@@ -6,11 +6,11 @@ cmd load oled on
 cmd os lock mutex
 cmd os hog 100
 cmd stats reset
-wait 20
+wait 40
 cmd stats
 cmd os lock sem
 cmd stats reset
-wait 20
+wait 40
 cmd stats
 cmd os lock mutex
 cmd os hog 0
@@ -28,14 +28,14 @@ wait 8
 cmd stats
 # 4. Вартість перемикання контексту
 cmd os ctxsw
-# 5. Хронологія задач під час натискання
-prompt Натисніть кнопку 2–3 рази протягом наступних 4 с
+# 5. Хронологія задач під час натискання (без навантаження OLED, щоб буфер trace не заповнився за 1 с)
+cmd load oled off
+prompt Щойно з'явиться 'OK: trace on' — натисніть кнопку 2–3 рази протягом 4 с
 cmd trace on
 wait 4
 cmd trace
 # 6. Стан heap після сценаріїв (вичерпання heap — окрема збірка з APP_HEAP_SIZE, див. docs)
 cmd heap
-cmd load oled off
 # 7. Переповнення стека (останнім: хук зупиняє програму)
 cmd os stackovf
 wait 3
