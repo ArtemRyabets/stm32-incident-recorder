@@ -12,6 +12,9 @@ typedef struct {
 } Bus;
 
 static Bus l_bus;
+#ifdef APP_DIAG
+volatile uint32_t g_dg_bus_disp = 0U;
+#endif
 QActive * const AO_Bus = &l_bus.super;
 
 static QState Bus_initial(Bus * const me, void const * const par);
@@ -78,6 +81,7 @@ static QState Bus_serving(Bus * const me, QEvt const * const e) {
             st = bsp_i2c_xfer(req->op, req->addr7, req->reg, req->data, rx, req->len);
         }
 
+        if (req->replyTo == AO_Display) { DG_INC(g_dg_bus_disp); }
         bus_send_done(req, st, t_start, rx, (req->op == BUS_OP_MEM_READ) ? req->len : 0U);
 
         /* Intentional NACK probes (0x69) belong to Sensor/diag, not bus-wide fault */

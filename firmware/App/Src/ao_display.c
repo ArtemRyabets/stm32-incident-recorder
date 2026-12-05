@@ -34,6 +34,12 @@ typedef struct
 } Display;
 
 static Display l_disp;
+#ifdef APP_DIAG
+volatile uint32_t g_dg_disp_done = 0U;
+volatile uint32_t g_dg_disp_idle = 0U;
+volatile uint32_t g_dg_disp_post = 0U;
+volatile uint32_t g_dg_disp_snap = 0U;
+#endif
 QActive *const AO_Display = &l_disp.super;
 
 static QState Disp_initial(Display *const me, void const *const par);
@@ -121,6 +127,7 @@ static uint8_t disp_start_next_dirty(Display *const me)
         req->data[4] = 0x22U;
         req->data[5] = l_pages[idx];
         req->data[6] = l_pages[idx];
+        DG_INC(g_dg_disp_post);
         QACTIVE_POST(AO_Bus, &req->super, &me->super);
         return 1U;
     }
@@ -194,6 +201,9 @@ static QState Disp_idle(Display *const me, QEvt const *const e)
         return Q_HANDLED();
 #endif
     }
+    case BUS_DONE_SIG:
+        DG_INC(g_dg_disp_idle);
+        return Q_HANDLED();
     default:
         return Q_SUPER(&QHsm_top);
     }
@@ -208,12 +218,14 @@ static QState Disp_drawing(Display *const me, QEvt const *const e)
         bsp_set_load_oled_meta(me->loadOled);
         return Q_HANDLED();
     case OLED_SNAP_SIG:
+        DG_INC(g_dg_disp_snap);
         disp_unpack(Q_EVT_CAST(SmallEvt), &me->pending);
         me->hasPending = 1U;
         return Q_HANDLED();
     case BUS_DONE_SIG:
     {
         SmallEvt const *const d = Q_EVT_CAST(SmallEvt);
+        DG_INC(g_dg_disp_done);
         if ((bus_status_t)(int8_t)d->b0 != BUS_OK)
         {
             /* Abort current frame cleanly on bus error */
@@ -236,7 +248,8 @@ static QState Disp_drawing(Display *const me, QEvt const *const e)
             req->tag = me->rowIdx;
             req->data[0] = 0x40U;
             memcpy(&req->data[1], &me->rowBuf[off], OLED_CHUNK_BYTES);
-            QACTIVE_POST(AO_Bus, &req->super, &me->super);
+            DG_INC(g_dg_disp_post);
+        QACTIVE_POST(AO_Bus, &req->super, &me->super);
             return Q_HANDLED();
         }
         me->valid[me->rowIdx] = 1U;

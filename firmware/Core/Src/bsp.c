@@ -364,6 +364,7 @@ void bsp_print_stats(void) {
     bsp_uart_write(line);
     (void)perf_load_format(&g_load, line, sizeof(line));
     bsp_uart_write(line);
+#ifndef APP_DIAG /* діагностична збірка: звільнити Flash під рядок DIAG */
     snprintf(line, sizeof(line), "PERF source=systick reads=%lu glitches=%lu glitch_max_us=%lu glitch_isr=%lu\r\n",
              (unsigned long)platform_perf_reads(), (unsigned long)platform_perf_glitches(),
              (unsigned long)platform_perf_glitch_max_us(), (unsigned long)platform_perf_glitch_isr());
@@ -396,6 +397,7 @@ void bsp_print_stats(void) {
              (unsigned long)g_btn_debounced, (unsigned)g_fault_bus,
              (unsigned long)g_unexp_ign, (unsigned long)g_lost_lines);
     bsp_uart_write(line);
+#endif
 }
 
 void bsp_print_mem(void) {
@@ -449,6 +451,12 @@ void bsp_print_qstat(void) {
     snprintf(line, sizeof(line), "LOST lines=%lu btn=%lu snap=%lu\r\n",
              (unsigned long)g_lost_lines, (unsigned long)g_lost_btn, (unsigned long)g_lost_snap);
     bsp_uart_write(line);
+#ifdef APP_DIAG
+    snprintf(line, sizeof(line), "DIAG disp_post=%lu bus_disp=%lu disp_done=%lu disp_idle=%lu disp_snap=%lu\r\n",
+             (unsigned long)g_dg_disp_post, (unsigned long)g_dg_bus_disp, (unsigned long)g_dg_disp_done,
+             (unsigned long)g_dg_disp_idle, (unsigned long)g_dg_disp_snap);
+    bsp_uart_write(line);
+#endif
 }
 
 void bsp_trace_ctrl(uint8_t on) {

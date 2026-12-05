@@ -190,6 +190,19 @@ void bsp_period_mark(uint32_t now_us);
 void bsp_inc_mpu_err(void);
 void bsp_inc_bus_err(void);
 void bsp_inc_lost_snap(void);
+
+/* ЛР5, тимчасова діагностика ланцюжка Display <-> Bus (збірка FW_DEFS=-DAPP_DIAG,
+ * рядок DIAG у qstat). У звичайній збірці макрос DG_INC порожній. */
+#ifdef APP_DIAG
+extern volatile uint32_t g_dg_disp_done;  /* BUS_DONE, отримані Display у drawing */
+extern volatile uint32_t g_dg_disp_idle;  /* BUS_DONE, отримані Display у idle (ігноровані) */
+extern volatile uint32_t g_dg_disp_post;  /* BUS_REQ, надіслані Display */
+extern volatile uint32_t g_dg_disp_snap;  /* OLED_SNAP, отримані у drawing */
+extern volatile uint32_t g_dg_bus_disp;   /* запити Display, обслужені Bus */
+#define DG_INC(v_) ((v_)++)
+#else
+#define DG_INC(v_) ((void)0)
+#endif
 void bsp_inc_unexp_ignored(void);
 void bsp_set_defer_min(uint8_t min_free);
 void bsp_spin_ms(uint32_t ms);
