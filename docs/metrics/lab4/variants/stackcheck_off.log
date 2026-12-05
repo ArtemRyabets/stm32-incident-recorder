@@ -1,0 +1,10 @@
+# Варіант збірки: make build FW_DEFS=-DAPP_STACK_CHECK=0, вивід терміналу Wokwi
+=== STM32 Incident Recorder (v4.0 freertos) FW git=93193fa-dirty ===
+[SELFTEST] BEGIN
+[SELFTEST] MPU6050 id=0x68 raw=(0,0,16384) mag_mg=1000 status=PASS
+[SELFTEST] SSD1306 addr=0x3C status=PASS
+[SELFTEST] LDR raw=1750 mv=1410 pct=42 status=PASS
+[SELFTEST] RESULT=PASS
+[BOOT] MPU=0x68 | State=DISARMED | Type 'help' or press BTN
+os stackovf
+OK: ovf stack=64w

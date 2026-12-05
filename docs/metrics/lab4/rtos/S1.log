@@ -1,0 +1,47 @@
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+stats
+RUN fw=3be5db0-dirty t_ms=169306 since_reset_ms=67093 period_ms=200 fault_mpu=0 load_oled=0
+STAT name=cli n=16 min_us=176 avg_us=696 max_us=6002
+STAT name=sensors n=335 min_us=1944 avg_us=1948 max_us=1951
+STAT name=rec n=336 min_us=49 avg_us=49 max_us=50
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=336 min_us=25 avg_us=25 max_us=26
+STAT name=oled n=335 min_us=1009 avg_us=1009 max_us=1009
+STAT name=tick n=336 min_us=2388 avg_us=2393 max_us=2396
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=15 avg_us=15 max_us=41
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=336 min_us=29 avg_us=29 max_us=30
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=1050 min_us=19 avg_us=20 max_us=40
+JIT name=tick period_us=200000 n=335 min_us=-21 max_us=21 missed=0
+JITAT name=tick min_at_us=103329086 max_at_us=103129107
+LOAD window_us=1000000 n=62 last_pct=2 min_pct=1 max_pct=2
+PERF source=systick reads=8946 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=169436 min_us=2 max_us=45
+GUARD zone_us=20 hits=0
+UART rx_bytes=16 ore=0
+I2C mpu_err=0
+BTN edges=266 accepted=0 missed=0
+RTOS tick_hz=1000 lock=mutex hog_ms=0 btn_debounced=0 i2c_lock_fail=0
+RXQ len=64 drop=0 max_fill=1
+evt
+EVTLOG fw=3be5db0-dirty n=0 dropped=0
+mem
+MEM stack_used=472 stack_reserved=768 heap_used=0 heap_reserved=512
+tasks
+TASK name=app prio=4 run_us=119555 cpu_pct=0.1 stack_free_min_words=29
+TASK name=sensor prio=3 run_us=840558 cpu_pct=1.1 stack_free_min_words=120
+TASK name=cli prio=2 run_us=201890 cpu_pct=0.2 stack_free_min_words=117
+TASK name=oled prio=1 run_us=438513 cpu_pct=0.5 stack_free_min_words=54
+TASK name=probe prio=5 run_us=0 cpu_pct=0.0 stack_free_min_words=39
+TASK name=hog prio=2 run_us=52908 cpu_pct=0.0 stack_free_min_words=37
+TASK name=IDLE prio=0 run_us=72298238 cpu_pct=97.7 stack_free_min_words=43
+TASKS window_us=73934485
+heap
+HEAP free=1104 min_ever_free=1104 total=7168

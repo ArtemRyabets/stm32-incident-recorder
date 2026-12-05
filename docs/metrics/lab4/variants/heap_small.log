@@ -1,0 +1,6 @@
+# Варіант збірки: make build FW_DEFS=-DAPP_HEAP_SIZE=5632 (потрібно 6 064 Б), вивід терміналу Wokwi після старту
+
+MALLOC FAILED
+FATAL task create failed: hog
+
+MALLOC FAILED
