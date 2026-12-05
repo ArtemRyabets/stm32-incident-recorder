@@ -19,7 +19,16 @@ uint32_t platform_tick_ms(void);
 uint32_t platform_uart_rx_bytes(void);
 uint32_t platform_uart_ore_count(void);
 
+/* ЛР4: USART2 — RX через переривання і чергу FreeRTOS, TX під м'ютексом (див. platform_io.c) */
+void platform_uart_rtos_init(uint32_t rx_len);
+void platform_uart_wait_rx(void);        /* блокує задачу до появи байта */
+uint32_t platform_uart_rx_q_drop(void);  /* байтів, які не вмістились у чергу RX */
+uint32_t platform_uart_rx_q_max(void);   /* найбільше заповнення черги RX */
+void platform_uart_panic_str(const char *str); /* аварійний вивід з хуків ядра */
+
 void platform_btn_irq_init(void);
+/* ЛР4: викликається з EXTI, коли натискання прийнято (перевизначає main.c) */
+void platform_btn_on_press(uint32_t t_press_us);
 
 uint8_t platform_btn_irq_peek(uint32_t *t_press_us, uint8_t *released);
 void platform_btn_irq_clear(void);

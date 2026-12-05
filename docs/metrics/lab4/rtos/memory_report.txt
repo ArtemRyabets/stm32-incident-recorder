@@ -1,0 +1,83 @@
+docker run --rm -v "C:/Users/Cyberion/Desktop/Labs/stm32-incident-recorder:/workspace" -w /workspace  stm32-build sh -c "tr -d '\r' < tools/mem_report.sh | sh"
+=== FW git: 93193fa ===
+
+=== 1. Регіони пам'яті (як --print-memory-usage) ===
+   text	   data	    bss	    dec	    hex	filename
+  32600	    132	  11840	  44572	   ae1c	firmware/build/firmware.elf
+
+=== 2. Секції ===
+section               size        addr
+.isr_vector            192   134217728
+.text                27328   134217920
+.rodata               5064   134245248
+.data                  132   536870912
+.bss                 10556   536871048
+._user_heap_stack     1284   536881604
+Total               377164
+
+=== 3. Модулі (об'єктні файли, верхня оцінка через --gc-sections), 15 найбільших за dec ===
+    932	      0	      0	    932	    3a4	firmware/build/stm32c0xx_hal_flash_ex.o
+    912	      8	    241	   1161	    489	firmware/build/platform_perf.o
+   1183	      0	      0	   1183	    49f	firmware/build/ssd1306.o
+   1142	      0	     42	   1184	    4a0	firmware/build/platform_io.o
+   1340	      0	      0	   1340	    53c	firmware/build/stm32c0xx_hal_uart_ex.o
+   1504	      0	      0	   1504	    5e0	firmware/build/stm32c0xx_hal_dma.o
+   1616	      0	      0	   1616	    650	firmware/build/stm32c0xx_hal_rcc.o
+   2008	      0	      0	   2008	    7d8	firmware/build/queue.o
+   2915	      0	      0	   2915	    b63	firmware/build/cli.o
+   4192	      0	      0	   4192	   1060	firmware/build/stm32c0xx_hal_adc.o
+   4769	      4	    264	   5037	   13ad	firmware/build/tasks.o
+    696	      0	   7196	   7892	   1ed4	firmware/build/heap_4.o
+   8629	      0	      0	   8629	   21b5	firmware/build/stm32c0xx_hal_uart.o
+   8126	      4	   2741	  10871	   2a77	firmware/build/main.o
+  13002	      0	      0	  13002	   32ca	firmware/build/stm32c0xx_hal_i2c.o
+
+=== 4. Найбільші символи (усі) ===
+134223964 00000412 t platform_perf_now_us
+536872980 00000512 b g_trace
+536871204 00000524 b g_evt
+134237828 00000540 t task_cli
+134230580 00000544 t xQueueSemaphoreTake
+134227980 00000548 t HAL_I2C_Master_Receive.constprop.0
+134235360 00000564 t task_sensor
+134219592 00000572 T _svfiprintf_r
+134219592 00000572 T _svfprintf_r
+134237248 00000572 t selftest_run.constprop.0.isra.0
+134220480 00000648 T _printf_i
+134223264 00000648 t plat_adc_read_raw
+134232740 00000680 t task_app
+134235924 00000712 t xTaskCreate.constprop.0
+134225768 00000716 t app_perf_reset
+134233500 00000804 t app_on_stats
+134234304 00001056 t cli_exec.constprop.0
+134243824 00001316 t app_on_command
+134239176 00004248 T main
+536874276 00007168 b ucHeap
+
+=== 5. Найбільші змінні в RAM (.bss / .data) ===
+536870916 00000096 d impure_data
+536873520 00000100 b hadc1
+536873868 00000120 b pxReadyTasksLists
+536873704 00000148 b huart2
+536871928 00000192 b g_oled
+536874016 00000192 b s_glog
+536872184 00000360 b g_rec
+536872980 00000512 b g_trace
+536871204 00000524 b g_evt
+536874276 00007168 b ucHeap
+
+=== 6. Статична оцінка стека (-fstack-usage), 15 найбільших кадрів ===
+
+=== 7. Heap: чи потрапили malloc / _sbrk у прошивку (після --gc-sections) ===
+134221416 00000192 T _free_r
+134221608 00000196 T _malloc_r
+134243760 00000064 T _sbrk
+HEAP: функції виділення пам'яті присутні у прошивці
+--- хто посилається на _malloc_r (таблиця перехресних посилань map-файла) ---
+_malloc_r                                         /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-mallocr.o)
+                                                  /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-reallocr.o)
+                                                  /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-svfprintf.o)
+_malloc_usable_size_r                             /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-msizer.o)
+                                                  /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-reallocr.o)
+_open                                             build/syscalls.o (symbol from plugin)
+_printf_common                                    /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-vfprintf_i.o)

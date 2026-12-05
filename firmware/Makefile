@@ -22,7 +22,10 @@ TARGET = firmware
 # debug build?
 DEBUG = 1
 # optimization
-OPT = -Og
+# ЛР4: -Os і оптимізація під час компонування (LTO) — інакше ядро FreeRTOS не вміщується
+# в 32 КБ Flash (з -Og вільно лише 3.7 КБ, з -Os без LTO переповнення 5.8 КБ).
+# Прошивку ЛР3 для порівняння збирають з тими самими прапорцями (docs/comparison.md).
+OPT = -Os -flto -ffat-lto-objects
 
 
 #######################################
@@ -49,10 +52,20 @@ App/Src/selftest.c \
 App/Src/perf_stats.c \
 App/Src/evt_log.c
 
+# ЛР4: ядро FreeRTOS V11.3.3 (Middlewares/FreeRTOS/VERSION.txt)
+RTOS_SOURCES = \
+Middlewares/FreeRTOS/tasks.c \
+Middlewares/FreeRTOS/queue.c \
+Middlewares/FreeRTOS/list.c \
+Middlewares/FreeRTOS/portable/GCC/ARM_CM0/port.c \
+Middlewares/FreeRTOS/portable/GCC/ARM_CM0/portasm.c \
+Middlewares/FreeRTOS/portable/MemMang/heap_4.c
+
 # C sources
 C_SOURCES = \
 Core/Src/main.c \
 $(USER_SOURCES) \
+$(RTOS_SOURCES) \
 Core/Src/stm32c0xx_it.c \
 Core/Src/stm32c0xx_hal_msp.c \
 Drivers/STM32C0xx_HAL_Driver/Src/stm32c0xx_hal.c \
@@ -135,6 +148,9 @@ C_DEFS =  \
 FW_GIT_HASH := $(shell git -c safe.directory='*' rev-parse --short HEAD 2>/dev/null || echo unknown)
 FW_GIT_DIRTY := $(shell git -c safe.directory='*' -c core.autocrlf=true diff --quiet HEAD -- . 2>/dev/null || echo -dirty)
 C_DEFS += -DFW_GIT_HASH=\"$(FW_GIT_HASH)$(FW_GIT_DIRTY)\"
+# ЛР4: варіанти збірки для сценаріїв 7.2, напр. FW_DEFS="-DAPP_TICK_RATE_HZ=500"
+FW_DEFS ?=
+C_DEFS += $(FW_DEFS)
 
 
 # AS includes
@@ -146,6 +162,8 @@ C_INCLUDES =  \
 -IPlatform/Inc \
 -IDevices/Inc \
 -IApp/Inc \
+-IMiddlewares/FreeRTOS/include \
+-IMiddlewares/FreeRTOS/portable/GCC/ARM_CM0 \
 -IDrivers/STM32C0xx_HAL_Driver/Inc \
 -IDrivers/STM32C0xx_HAL_Driver/Inc/Legacy \
 -IDrivers/CMSIS/Device/ST/STM32C0xx/Include \
@@ -175,7 +193,9 @@ CFLAGS += -MMD -MP -MF"$(@:%.o=%.d)"
 LDSCRIPT = STM32C031xx_FLASH.ld
 
 # libraries
-LIBS = -lc -lm -lnosys 
+# LTO: прапорці секцій і -Os мають бути й на етапі компонування; -u _sbrk — щоб LTO
+# не викинула _sbrk (потрібна лише newlib, яка підключається після LTO)
+LIBS = $(OPT) -ffunction-sections -fdata-sections -Wl,-u,_sbrk -lc -lm -lnosys 
 LIBDIR = 
 LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections -Wl,--print-memory-usage
 
@@ -190,6 +210,9 @@ all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(C_SOURCES:.c=.o)))
 USER_OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(USER_SOURCES:.c=.o)))
 $(USER_OBJECTS): CFLAGS += -Wall -Wextra -Wstack-usage=512
+# ЛР4: SysTick спільний для HAL і ядра — обробник порту перейменовано і
+# викликається з SysTick_Handler у stm32c0xx_it.c після старту планувальника
+$(BUILD_DIR)/port.o: CFLAGS += -DSysTick_Handler=xPortSysTickHandler
 vpath %.c $(sort $(dir $(C_SOURCES)))
 # list of ASM program objects
 OBJECTS += $(addprefix $(BUILD_DIR)/,$(notdir $(ASM_SOURCES:.s=.o)))

@@ -1,0 +1,49 @@
+# Точка зламу, серія A — без навантаження OLED
+cmd set shock 50000
+cmd set light 4000
+cmd set period 200
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 150
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 120
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 110
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 105
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 100
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 90
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 50
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 10
+cmd stats reset
+cmd evt clear
+wait 20
+cmd stats
+cmd set period 200

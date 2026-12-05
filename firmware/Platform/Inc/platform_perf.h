@@ -29,6 +29,13 @@
  * головний цикл через platform_perf_now_us(). Обробники переривань беруть час
  * через platform_perf_now_us_isr(), яка цей стан лише читає.
  *
+ * ЛР4 (FreeRTOS): SysTick налаштовує ядро з тим самим періодом 1 мс (48 000 тактів),
+ * HAL_IncTick() і platform_perf_poll() лишаються в SysTick_Handler, тому часова
+ * база і всі вимірювання ЛР3 працюють без змін. Задачі читають час через
+ * platform_perf_now_us() (критична секція PRIMASK, як і в ядрі на Cortex-M0+).
+ * Множення (LOAD - VAL) * s_mul вміщується в 32 біти до періоду SysTick 2 мс
+ * (configTICK_RATE_HZ >= 500).
+ *
  * Результат: 32-бітний час у мікросекундах, переповнення раз на ~71.6 хв.
  * Різниця двох беззнакових значень (t1 - t0) коректна і після одного
  * переповнення — так само, як для DWT->CYCCNT.
@@ -52,6 +59,7 @@ void platform_perf_init(void);
 uint32_t platform_perf_now_us(void);        /* лише з головного циклу */
 uint32_t platform_perf_now_us_isr(void);    /* з обробників переривань: стан не змінює */
 void platform_perf_poll(void);              /* з SysTick_Handler: лише вимір фази переривання */
+uint32_t platform_perf_rt_counter(void);    /* ЛР4: лічильник run-time stats і trace (ISR-безпечний) */
 uint32_t platform_perf_reads(void);         /* загальна кількість читань часу */
 uint32_t platform_perf_glitches(void);      /* скільки разів час «пішов назад» */
 uint32_t platform_perf_glitch_max_us(void); /* найбільший крок назад, мкс */

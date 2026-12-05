@@ -1,0 +1,294 @@
+set shock 50000
+OK: shock_thresh=50000
+set light 4000
+OK: light_thresh=4000
+load oled on
+OK: load oled ON
+os lock mutex
+OK: lock=mutex
+os hog 100
+OK: hog_ms=100
+stats reset
+OK: stats reset
+stats
+RUN fw=93193fa-dirty t_ms=87400 since_reset_ms=42388 period_ms=200 fault_mpu=0 load_oled=1
+STAT name=cli n=6 min_us=177 avg_us=1873 max_us=10304
+STAT name=sensors n=212 min_us=2015 avg_us=2020 max_us=2022
+STAT name=rec n=212 min_us=49 avg_us=49 max_us=50
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=212 min_us=25 avg_us=25 max_us=26
+STAT name=oled n=212 min_us=94070 avg_us=113960 max_us=194323
+STAT name=tick n=212 min_us=2459 avg_us=2465 max_us=2468
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=15 avg_us=36 max_us=1076
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=213 min_us=30 avg_us=49 max_us=4146
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=665 min_us=19 avg_us=20 max_us=40
+JIT name=tick period_us=200000 n=212 min_us=-22 max_us=22 missed=0
+JITAT name=tick min_at_us=48929085 max_at_us=47129107
+LOAD window_us=1000000 n=39 last_pct=65 min_pct=64 max_pct=73
+PERF source=systick reads=4913 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=87585 min_us=2 max_us=38
+GUARD zone_us=20 hits=0
+UART rx_bytes=6 ore=0
+I2C mpu_err=0
+BTN edges=0 accepted=0 missed=0
+RTOS tick_hz=1000 lock=mutex hog_ms=100 btn_debounced=0 i2c_lock_fail=0 i2c_owner=none oled_stage=1
+RXQ len=64 drop=0 max_fill=1
+os lock sem
+OK: lock=sem
+stats reset
+OK: stats reset
+stats
+RUN fw=93193fa-dirty t_ms=140342 since_reset_ms=42800 period_ms=200 fault_mpu=0 load_oled=1
+STAT name=cli n=6 min_us=176 avg_us=1161 max_us=6033
+STAT name=sensors n=214 min_us=2010 avg_us=2014 max_us=2017
+STAT name=rec n=214 min_us=49 avg_us=49 max_us=50
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=214 min_us=25 avg_us=25 max_us=26
+STAT name=oled n=214 min_us=93985 avg_us=113746 max_us=194271
+STAT name=tick n=214 min_us=2454 avg_us=2459 max_us=2462
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=15 avg_us=15 max_us=41
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=214 min_us=28 avg_us=28 max_us=29
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=671 min_us=19 avg_us=20 max_us=40
+JIT name=tick period_us=200000 n=213 min_us=-22 max_us=22 missed=0
+JITAT name=tick min_at_us=104929085 max_at_us=103129107
+LOAD window_us=1000000 n=40 last_pct=68 min_pct=64 max_pct=73
+PERF source=systick reads=7816 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=140520 min_us=2 max_us=40
+GUARD zone_us=20 hits=0
+UART rx_bytes=6 ore=0
+I2C mpu_err=0
+BTN edges=0 accepted=0 missed=0
+RTOS tick_hz=1000 lock=sem hog_ms=100 btn_debounced=0 i2c_lock_fail=0 i2c_owner=oled oled_stage=1
+RXQ len=64 drop=0 max_fill=1
+os lock mutex
+OK: lock=mutex
+os hog 0
+OK: hog_ms=0
+os hog 500
+OK: hog_ms=500
+stats reset
+OK: stats reset
+tasks
+TASK name=app prio=4 run_us=20027 cpu_pct=0.1 stack_free_min_words=111
+TASK name=sensor prio=3 run_us=147880 cpu_pct=1.1 stack_free_min_words=120
+TASK name=cli prio=2 run_us=25542 cpu_pct=0.1 stack_free_min_words=109
+TASK name=oled prio=1 run_us=0 cpu_pct=0.0 stack_free_min_words=54
+TASK name=probe prio=5 run_us=0 cpu_pct=0.0 stack_free_min_words=39
+TASK name=hog prio=2 run_us=12709155 cpu_pct=98.9 stack_free_min_words=33
+TASK name=IDLE prio=0 run_us=0 cpu_pct=0.0 stack_free_min_words=43
+TASKS window_us=12842836
+stats
+RUN fw=93193fa-dirty t_ms=175342 since_reset_ms=15642 period_ms=200 fault_mpu=0 load_oled=1
+STAT name=cli n=12 min_us=176 avg_us=11359 max_us=122413
+STAT name=sensors n=79 min_us=1945 avg_us=1949 max_us=1952
+STAT name=rec n=79 min_us=49 avg_us=49 max_us=50
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=79 min_us=25 avg_us=25 max_us=26
+STAT name=oled n=0 min_us=0 avg_us=0 max_us=0
+STAT name=tick n=79 min_us=2373 avg_us=2379 max_us=2382
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=15 avg_us=36 max_us=1076
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=79 min_us=30 avg_us=30 max_us=30
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=248 min_us=19 avg_us=19 max_us=38
+JIT name=tick period_us=200000 n=79 min_us=-21 max_us=21 missed=0
+JITAT name=tick min_at_us=160929085 max_at_us=160729106
+LOAD window_us=1000000 n=14 last_pct=100 min_pct=100 max_pct=100
+PERF source=systick reads=9684 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=175599 min_us=2 max_us=40
+GUARD zone_us=20 hits=0
+UART rx_bytes=12 ore=0
+I2C mpu_err=0
+BTN edges=0 accepted=0 missed=0
+RTOS tick_hz=1000 lock=mutex hog_ms=500 btn_debounced=0 i2c_lock_fail=0 i2c_owner=none oled_stage=0
+RXQ len=64 drop=0 max_fill=1
+os hog 0
+OK: hog_ms=0
+stats reset
+OK: stats reset
+
+[BURST cmd='status' count=20 sent_bytes=140]
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+status
+State=DISARMED | Events=0 | t=185225 ms
+Sensors: ACC=(0,0,16384) dACC=16384 | LDR=4063 (base=0)
+Thresholds: shock=50000 | light=4000
+ss
+Unknown command. Type 'help'.
+statusats
+Unknown command. Type 'help'.
+stats
+RUN fw=93193fa-dirty t_ms=195682 since_reset_ms=11332 period_ms=200 fault_mpu=0 load_oled=1
+STAT name=cli n=8 min_us=176 avg_us=32591 max_us=253669
+STAT name=sensors n=56 min_us=2015 avg_us=2062 max_us=3595
+STAT name=rec n=56 min_us=49 avg_us=224 max_us=9850
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=56 min_us=25 avg_us=26 max_us=39
+STAT name=oled n=57 min_us=94090 avg_us=98730 max_us=347062
+STAT name=tick n=57 min_us=2459 avg_us=2679 max_us=13875
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=15 avg_us=15 max_us=41
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=57 min_us=30 avg_us=72 max_us=1631
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=178 min_us=19 avg_us=19 max_us=38
+JIT name=tick period_us=200000 n=56 min_us=-21 max_us=21 missed=0
+JITAT name=tick min_at_us=184929085 max_at_us=184729106
+LOAD window_us=1000000 n=10 last_pct=48 min_pct=48 max_pct=65
+PERF source=systick reads=10913 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=195813 min_us=2 max_us=47
+GUARD zone_us=20 hits=0
+UART rx_bytes=146 ore=0
+I2C mpu_err=0
+BTN edges=0 accepted=0 missed=0
+RTOS tick_hz=1000 lock=mutex hog_ms=0 btn_debounced=0 i2c_lock_fail=0 i2c_owner=none oled_stage=0
+RXQ len=64 drop=22 max_fill=64
+os ctxsw
+STAT name=ctx_switch n=100 min_us=74 avg_us=75 max_us=102
+load oled off
+OK: load oled OFF
+trace on
+OK: trace on
+trace
+TRACE i=0 t_us=209325894 task=IDLE
+TRACE i=1 t_us=209329077 task=sensor
+TRACE i=2 t_us=209331140 task=app
+TRACE i=3 t_us=209331477 task=sensor
+TRACE i=4 t_us=209331697 task=oled
+TRACE i=5 t_us=209332995 task=IDLE
+TRACE i=6 t_us=209529077 task=sensor
+TRACE i=7 t_us=209531140 task=app
+TRACE i=8 t_us=209531477 task=sensor
+TRACE i=9 t_us=209531697 task=oled
+TRACE i=10 t_us=209532995 task=IDLE
+TRACE i=11 t_us=209729077 task=sensor
+TRACE i=12 t_us=209731140 task=app
+TRACE i=13 t_us=209731477 task=sensor
+TRACE i=14 t_us=209731767 task=oled
+TRACE i=15 t_us=209733095 task=IDLE
+TRACE i=16 t_us=209929077 task=sensor
+TRACE i=17 t_us=209931140 task=app
+TRACE i=18 t_us=209931477 task=sensor
+TRACE i=19 t_us=209931697 task=oled
+TRACE i=20 t_us=209932995 task=IDLE
+TRACE i=21 t_us=210129077 task=sensor
+TRACE i=22 t_us=210131140 task=app
+TRACE i=23 t_us=210131477 task=sensor
+TRACE i=24 t_us=210131697 task=oled
+TRACE i=25 t_us=210132995 task=IDLE
+TRACE i=26 t_us=210329098 task=sensor
+TRACE i=27 t_us=210331188 task=app
+TRACE i=28 t_us=210331525 task=sensor
+TRACE i=29 t_us=210331746 task=oled
+TRACE i=30 t_us=210333069 task=IDLE
+TRACE i=31 t_us=210529077 task=sensor
+TRACE i=32 t_us=210531140 task=app
+TRACE i=33 t_us=210531477 task=sensor
+TRACE i=34 t_us=210531698 task=oled
+TRACE i=35 t_us=210532995 task=IDLE
+TRACE i=36 t_us=210729077 task=sensor
+TRACE i=37 t_us=210731140 task=app
+TRACE i=38 t_us=210731477 task=sensor
+TRACE i=39 t_us=210731765 task=oled
+TRACE i=40 t_us=210733093 task=IDLE
+TRACE i=41 t_us=210929077 task=sensor
+TRACE i=42 t_us=210931140 task=app
+TRACE i=43 t_us=210931477 task=sensor
+TRACE i=44 t_us=210931697 task=oled
+TRACE i=45 t_us=210932995 task=IDLE
+TRACE i=46 t_us=211129077 task=sensor
+TRACE i=47 t_us=211131140 task=app
+TRACE i=48 t_us=211131477 task=sensor
+TRACE i=49 t_us=211131697 task=oled
+TRACE i=50 t_us=211132995 task=IDLE
+TRACE i=51 t_us=211329077 task=sensor
+TRACE i=52 t_us=211331140 task=app
+TRACE i=53 t_us=211331477 task=sensor
+TRACE i=54 t_us=211331697 task=oled
+TRACE i=55 t_us=211332995 task=IDLE
+TRACE i=56 t_us=211529077 task=sensor
+TRACE i=57 t_us=211531140 task=app
+TRACE i=58 t_us=211531477 task=sensor
+TRACE i=59 t_us=211531697 task=oled
+TRACE i=60 t_us=211532995 task=IDLE
+TRACE i=61 t_us=211729077 task=sensor
+TRACE i=62 t_us=211731140 task=app
+TRACE i=63 t_us=211731477 task=sensor
+[STATE] DISARMED -> ARMED
+he[STATE] ARMED -> DISARMED
+ap
+HEAP free=1104 min_ever_free=1104 total=7168
+os stackovf
+OK: ovf stack=64w
+
+FATAL stack overflow in ovf

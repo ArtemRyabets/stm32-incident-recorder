@@ -14,6 +14,9 @@ typedef struct
   void (*on_diag_nack)(void *ctx);
   void (*on_stats)(void *ctx, uint8_t reset);
   uint8_t (*on_command)(void *ctx, const char *cmd);
+  /* ЛР4: захоплення (take = 1) і звільнення (take = 0) доступу до Recorder на час
+   * команд, що читають або змінюють автомат. NULL — без блокування (ЛР3, тести). */
+  void (*lock)(void *ctx, uint8_t take);
 } CliCallbacks;
 
 typedef struct

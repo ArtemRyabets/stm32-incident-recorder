@@ -1,6 +1,10 @@
 #include "platform_io.h"
 #include "board_pins.h"
 #include "platform_perf.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include "semphr.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -66,6 +70,29 @@ void platform_adc_bind(adc_if_t *adc_if, ADC_HandleTypeDef *hadc)
   adc_if->read_raw = plat_adc_read_raw;
 }
 
+/* ---------------- USART2 (ЛР4): прийом через переривання, передача під м'ютексом ----------------
+ * До старту планувальника вивід блокувальний, як у ЛР3.
+ * Після старту:
+ *   RX — обробник USART2 кладе кожен байт у чергу s_rx_q (xQueueSendFromISR);
+ *   TX — задача передає рядок тим самим блокувальним HAL_UART_Transmit, що й у ЛР3,
+ *        але під м'ютексом s_tx_mtx: рядки різних задач не перемішуються.
+ * Перша версія передавала байти через чергу TX і переривання TXE; у Wokwi після
+ * завантаження вона видавала старий вміст кільцевого буфера замість нових рядків
+ * (див. звіт ЛР4, проблема з передачею UART), тому від неї відмовились. */
+
+static UART_HandleTypeDef *s_huart = NULL;
+static QueueHandle_t s_rx_q = NULL;
+static SemaphoreHandle_t s_tx_mtx = NULL;
+static volatile uint32_t s_uart_rx_bytes = 0U; /* прийнято байтів */
+static volatile uint32_t s_uart_ore = 0U;      /* спрацювань переповнення приймача */
+static volatile uint32_t s_rx_q_drop = 0U;     /* байтів, які не вмістились у чергу RX */
+static volatile uint32_t s_rx_q_max = 0U;      /* найбільше заповнення черги RX */
+
+static uint8_t uart_rtos_running(void)
+{
+  return ((s_tx_mtx != NULL) && (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)) ? 1U : 0U;
+}
+
 static void plat_uart_write_str(void *ctx, const char *str)
 {
   UART_HandleTypeDef *huart = (UART_HandleTypeDef *)ctx;
@@ -74,38 +101,110 @@ static void plat_uart_write_str(void *ctx, const char *str)
     return;
   }
   size_t len = strlen(str);
-  if (len > 0U)
+  if (len == 0U)
+  {
+    return;
+  }
+  if (uart_rtos_running() == 0U)
   {
     (void)HAL_UART_Transmit(huart, (uint8_t *)str, (uint16_t)len, 100U);
+    return;
   }
+  (void)xSemaphoreTake(s_tx_mtx, portMAX_DELAY);
+  (void)HAL_UART_Transmit(huart, (uint8_t *)str, (uint16_t)len, 100U);
+  (void)xSemaphoreGive(s_tx_mtx);
 }
-
-static uint32_t s_uart_rx_bytes = 0U; /* прийнято байтів (лише головний цикл) */
-static uint32_t s_uart_ore = 0U;      /* спрацювань переповнення приймача */
 
 static int plat_uart_read_byte(void *ctx, uint8_t *out_byte)
 {
-  UART_HandleTypeDef *huart = (UART_HandleTypeDef *)ctx;
-  if (huart == NULL || out_byte == NULL)
+  (void)ctx;
+  if (out_byte == NULL || s_rx_q == NULL)
   {
     return 0;
   }
-  uint32_t isr = huart->Instance->ISR;
+  return (xQueueReceive(s_rx_q, out_byte, 0) == pdTRUE) ? 1 : 0;
+}
+
+void platform_uart_rtos_init(uint32_t rx_len)
+{
+  s_rx_q = xQueueCreate(rx_len, sizeof(uint8_t));
+  s_tx_mtx = xSemaphoreCreateMutex();
+  configASSERT((s_rx_q != NULL) && (s_tx_mtx != NULL));
+  if (s_huart != NULL)
+  {
+    s_huart->Instance->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
+    s_huart->Instance->CR1 |= USART_CR1_RXNEIE_RXFNEIE;
+  }
+  /* Пріоритет 2 — вищий за SysTick/EXTI/PendSV (3): байт треба забрати за 86.8 мкс */
+  HAL_NVIC_SetPriority(USART2_IRQn, 2U, 0U);
+  NVIC_EnableIRQ(USART2_IRQn);
+}
+
+void platform_uart_wait_rx(void)
+{
+  uint8_t b;
+  (void)xQueuePeek(s_rx_q, &b, portMAX_DELAY);
+}
+
+uint32_t platform_uart_rx_q_drop(void)
+{
+  return s_rx_q_drop;
+}
+
+uint32_t platform_uart_rx_q_max(void)
+{
+  return s_rx_q_max;
+}
+
+void platform_uart_panic_str(const char *str)
+{
+  /* Аварійний вивід з хуків ядра: без черг і без переривань */
+  if (s_huart == NULL || str == NULL)
+  {
+    return;
+  }
+  USART_TypeDef *u = s_huart->Instance;
+  while (*str != '\0')
+  {
+    while ((u->ISR & USART_ISR_TXE_TXFNF) == 0U)
+    {
+    }
+    u->TDR = (uint8_t)*str++;
+  }
+  while ((u->ISR & USART_ISR_TC) == 0U)
+  {
+  }
+}
+
+void USART2_IRQHandler(void)
+{
+  BaseType_t woken = pdFALSE;
+  USART_TypeDef *u = USART2;
+  uint32_t isr = u->ISR;
+
   if ((isr & USART_ISR_ORE) != 0U)
   {
-    s_uart_ore++; /* попередній байт не забрали вчасно — щонайменше один байт втрачено */
+    s_uart_ore++;
   }
   if ((isr & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE)) != 0U)
   {
-    huart->Instance->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
+    u->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF;
   }
-  if ((huart->Instance->ISR & USART_ISR_RXNE_RXFNE) != 0U)
+  if ((isr & USART_ISR_RXNE_RXFNE) != 0U)
   {
-    *out_byte = (uint8_t)(huart->Instance->RDR & 0xFFU);
+    uint8_t b = (uint8_t)(u->RDR & 0xFFU);
     s_uart_rx_bytes++;
-    return 1;
+    if (xQueueSendFromISR(s_rx_q, &b, &woken) != pdTRUE)
+    {
+      s_rx_q_drop++;
+    }
+    uint32_t fill = (uint32_t)uxQueueMessagesWaitingFromISR(s_rx_q);
+    if (fill > s_rx_q_max)
+    {
+      s_rx_q_max = fill;
+    }
   }
-  return 0;
+  portYIELD_FROM_ISR(woken);
 }
 
 uint32_t platform_uart_rx_bytes(void)
@@ -124,6 +223,7 @@ void platform_uart_bind(uart_io_t *uart_io, UART_HandleTypeDef *huart)
   {
     return;
   }
+  s_huart = huart;
   uart_io->ctx = huart;
   uart_io->write_str = plat_uart_write_str;
   uart_io->read_byte = plat_uart_read_byte;
@@ -169,6 +269,11 @@ void platform_btn_irq_init(void)
   NVIC_EnableIRQ(EXTI4_15_IRQn);
 }
 
+__attribute__((weak)) void platform_btn_on_press(uint32_t t_press_us)
+{
+  (void)t_press_us;
+}
+
 void EXTI4_15_IRQHandler(void)
 {
   /* Лише читання часу: стан годинника головного циклу обробник не змінює */
@@ -189,6 +294,7 @@ void EXTI4_15_IRQHandler(void)
       s_btn_t_press_us = now;
       s_btn_released = 0U;
       s_btn_pending = 1U;
+      platform_btn_on_press(now); /* ЛР4: розбудити задачу реакції */
     }
     s_btn_last_edge_us = now;
   }

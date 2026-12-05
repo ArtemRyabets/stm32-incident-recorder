@@ -1,0 +1,67 @@
+set shock 50000
+OK: shock_thresh=50000
+set light 4000
+OK: light_thresh=4000
+fault mpu on
+OK: fault mpu ON
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+[STATE] DISARMED -> ARMED
+stats
+RUN fw=3be5db0-lab3 t_ms=60520 since_reset_ms=32199 period_ms=200 fault_mpu=1 load_oled=0
+STAT name=cli n=16 min_us=85 avg_us=579 max_us=5619
+STAT name=sensors n=161 min_us=492 avg_us=498 max_us=541
+STAT name=rec n=161 min_us=34 avg_us=36 max_us=45
+STAT name=msg n=5 min_us=2898 avg_us=2898 max_us=2898
+STAT name=leds n=161 min_us=19 avg_us=20 max_us=26
+STAT name=oled n=161 min_us=1007 avg_us=4225 max_us=171063
+STAT name=tick n=161 min_us=1585 avg_us=4896 max_us=174528
+STAT name=loop n=558647 min_us=0 avg_us=33 max_us=174611
+STAT name=perf_overhead n=100 min_us=15 avg_us=15 max_us=24
+STAT name=btn_accept n=5 min_us=19354 avg_us=106022 max_us=194448
+STAT name=btn_led n=5 min_us=22278 avg_us=108945 max_us=197371
+JIT name=tick period_us=200000 n=160 min_us=-48 max_us=48 missed=0
+JITAT name=tick min_at_us=44664034 max_at_us=52064082
+LOAD window_us=1000000 n=32 last_pct=0 min_pct=0 max_pct=18
+PERF source=systick reads=2072833 glitches=1 glitch_max_us=834 glitch_isr=0
+GLITCH i=0 prev=44496.884 now=44496.050 back=834 adj=0 isr=0 prev_isr=0
+TICKPHASE n=60636 min_us=1 max_us=16
+GUARD zone_us=20 hits=23250
+UART rx_bytes=16 ore=0
+I2C mpu_err=161
+BTN edges=968 accepted=5 missed=0
+fault mpu off
+OK: fault mpu OFF
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+stats
+RUN fw=3be5db0-lab3 t_ms=98696 since_reset_ms=27142 period_ms=200 fault_mpu=0 load_oled=0
+STAT name=cli n=16 min_us=86 avg_us=578 max_us=5612
+STAT name=sensors n=136 min_us=1823 avg_us=1828 max_us=1830
+STAT name=rec n=136 min_us=37 avg_us=37 max_us=38
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=136 min_us=20 avg_us=20 max_us=21
+STAT name=oled n=136 min_us=1051 avg_us=1058 max_us=1061
+STAT name=tick n=136 min_us=2965 avg_us=2971 max_us=2976
+STAT name=loop n=475683 min_us=30 avg_us=33 max_us=5635
+STAT name=perf_overhead n=100 min_us=15 avg_us=15 max_us=23
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+JIT name=tick period_us=200000 n=135 min_us=-42 max_us=49 missed=0
+JITAT name=tick min_at_us=75064033 max_at_us=72864082
+LOAD window_us=1000000 n=27 last_pct=1 min_pct=1 max_pct=2
+PERF source=systick reads=3409052 glitches=1 glitch_max_us=834 glitch_isr=0
+GLITCH i=0 prev=44496.884 now=44496.050 back=834 adj=0 isr=0 prev_isr=0
+TICKPHASE n=98807 min_us=1 max_us=16
+GUARD zone_us=20 hits=38229
+UART rx_bytes=16 ore=0
+I2C mpu_err=0
+BTN edges=968 accepted=0 missed=0

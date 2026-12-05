@@ -1,0 +1,56 @@
+f
+OK: load oled OFF
+set shock 50000
+OK: shock_thresh=50000
+set light 4000
+OK: light_thresh=4000
+fault mpu on
+OK: fault mpu ON
+st[FAULT] MPU6050 not responding
+ats reset
+OK: stats reset
+evt clea[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+[STATE] DISARMED -> ARMED
+r
+OK: event log cleared
+stats
+RUN fw=3be5db0-dirty t_ms=597857 since_reset_ms=32059 period_ms=200 fault_mpu=1 load_oled=0
+STAT name=cli n=16 min_us=176 avg_us=695 max_us=6017
+STAT name=sensors n=160 min_us=599 avg_us=698 max_us=8136
+STAT name=rec n=165 min_us=49 avg_us=53 max_us=252
+STAT name=msg n=5 min_us=2514 avg_us=2552 max_us=2611
+STAT name=leds n=165 min_us=25 avg_us=29 max_us=210
+STAT name=oled n=165 min_us=1358 avg_us=4224 max_us=95984
+STAT name=tick n=160 min_us=1077 avg_us=1174 max_us=8568
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=15 avg_us=15 max_us=41
+STAT name=btn_accept n=5 min_us=223 avg_us=400 max_us=632
+STAT name=btn_led n=5 min_us=282 avg_us=542 max_us=800
+STAT name=isr_to_task n=5 min_us=160 avg_us=247 max_us=436
+STAT name=i2c_wait n=161 min_us=29 avg_us=120 max_us=7492
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=502 min_us=19 avg_us=19 max_us=40
+JIT name=tick period_us=200000 n=160 min_us=-21 max_us=21 missed=0
+JITAT name=tick min_at_us=567329086 max_at_us=567129107
+LOAD window_us=1000000 n=30 last_pct=1 min_pct=1 max_pct=11
+PERF source=systick reads=32091 glitches=1 glitch_max_us=798 glitch_isr=0
+GLITCH i=0 prev=445876.823 now=445876.025 back=798 adj=0 isr=0 prev_isr=0
+TICKPHASE n=597999 min_us=2 max_us=164
+GUARD zone_us=20 hits=0
+UART rx_bytes=16 ore=0
+I2C mpu_err=161
+BTN edges=12676 accepted=5 missed=0
+RTOS tick_hz=1000 lock=mutex hog_ms=0 btn_debounced=0 i2c_lock_fail=0
+RXQ len=64 drop=0 max_fill=40
+fault mpu off
+OK: fault mpu OFF
+[FAULT] MPU6050 recovered
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+make scenario SCN=breakpoint_A OUT=docs/metrics/lab4/rtos/break t  s           
+Unknown command. Type 'help'.

@@ -1,0 +1,1 @@
+START first_adc_ms=935.80 first_tick_ms=1134.15 second_tick_ms=1334.15

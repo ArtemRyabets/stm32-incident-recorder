@@ -1,0 +1,20 @@
+FreeRTOS-Kernel — копія вибраних файлів ядра для ЛР4
+
+Джерело:   https://github.com/FreeRTOS/FreeRTOS-Kernel
+Тег:       V11.3.3
+Коміт:     89592801dd8b73329a7583719b7e3567b50910e5
+Ліцензія:  MIT (LICENSE.md поруч)
+
+Скопійовано без змін:
+  tasks.c, queue.c, list.c, stream_buffer.c, timers.c
+  include/*.h
+  portable/GCC/ARM_CM0/port.c, portasm.c, portasm.h, portmacro.h
+  portable/MemMang/heap_4.c
+
+Збираються: tasks.c, queue.c, list.c, port.c, portasm.c, heap_4.c
+(timers.c і stream_buffer.c не збираються: configUSE_TIMERS = 0,
+configUSE_STREAM_BUFFERS = 0 — економія Flash, UART працює через черги).
+port.c збирається з -DSysTick_Handler=xPortSysTickHandler (firmware/Makefile):
+SysTick спільний для HAL і ядра, див. firmware/Core/Src/stm32c0xx_it.c.
+
+Конфігурація ядра: firmware/Core/Inc/FreeRTOSConfig.h

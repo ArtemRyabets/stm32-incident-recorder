@@ -1,0 +1,86 @@
+=== STM32 Incident Recorder (v4.0 freertos) FW git=93193fa-dirty ===
+[SELFTEST] BEGIN
+[SELFTEST] MPU6050 id=0x68 raw=(0,0,16384) mag_mg=1000 status=PASS
+[SELFTEST] SSD1306 addr=0x3C status=PASS
+[SELFTEST] LDR raw=1750 mv=1410 pct=42 status=PASS
+[SELFTEST] RESULT=PASS
+[BOOT] MPU=0x68 | State=DISARMED | Type 'help' or press BTN
+set shock 50000
+OK: shock_thresh=50000
+set light 4000
+OK: light_thresh=4000
+load oled on
+OK: load oled ON
+trace on
+OK: trace on
+[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+trace 
+TRACE i=0 t_us=35346241 task=oled
+TRACE i=1 t_us=35428084 task=IDLE
+TRACE i=2 t_us=35529077 task=sensor
+TRACE i=3 t_us=35531210 task=app
+TRACE i=4 t_us=35531547 task=sensor
+TRACE i=5 t_us=35531851 task=oled
+TRACE i=6 t_us=35626209 task=IDLE
+TRACE i=7 t_us=35729077 task=sensor
+TRACE i=8 t_us=35731210 task=app
+TRACE i=9 t_us=35731547 task=sensor
+TRACE i=10 t_us=35731768 task=oled
+TRACE i=11 t_us=35826107 task=IDLE
+TRACE i=12 t_us=35929098 task=sensor
+TRACE i=13 t_us=35931232 task=app
+TRACE i=14 t_us=35931569 task=sensor
+TRACE i=15 t_us=35931789 task=oled
+TRACE i=16 t_us=36026107 task=IDLE
+TRACE i=17 t_us=36129077 task=sensor
+TRACE i=18 t_us=36131210 task=app
+TRACE i=19 t_us=36131547 task=sensor
+TRACE i=20 t_us=36131768 task=oled
+TRACE i=21 t_us=36144215 task=app
+TRACE i=22 t_us=36147597 task=oled
+TRACE i=23 t_us=36294240 task=app
+TRACE i=24 t_us=36294799 task=oled
+TRACE i=25 t_us=36329077 task=sensor
+TRACE i=26 t_us=36329311 task=oled
+TRACE i=27 t_us=36332453 task=sensor
+TRACE i=28 t_us=36334516 task=app
+TRACE i=29 t_us=36334841 task=sensor
+TRACE i=30 t_us=36335092 task=oled
+TRACE i=31 t_us=36516577 task=IDLE
+TRACE i=32 t_us=36529077 task=sensor
+TRACE i=33 t_us=36531210 task=app
+TRACE i=34 t_us=36531550 task=sensor
+TRACE i=35 t_us=36531857 task=oled
+TRACE i=36 t_us=36625696 task=IDLE
+TRACE i=37 t_us=36729077 task=sensor
+TRACE i=38 t_us=36731210 task=app
+TRACE i=39 t_us=36731550 task=sensor
+TRACE i=40 t_us=36731771 task=oled
+TRACE i=41 t_us=36825679 task=IDLE
+TRACE i=42 t_us=36844082 task=app
+TRACE i=43 t_us=36847599 task=oled
+TRACE i=44 t_us=36929077 task=sensor
+TRACE i=45 t_us=36929311 task=oled
+TRACE i=46 t_us=36930622 task=sensor
+TRACE i=47 t_us=36932659 task=app
+TRACE i=48 t_us=36932980 task=sensor
+TRACE i=49 t_us=36933226 task=oled
+TRACE i=50 t_us=36960599 task=app
+TRACE i=51 t_us=36961190 task=oled
+TRACE i=52 t_us=37129077 task=sensor
+TRACE i=53 t_us=37129311 task=oled
+TRACE i=54 t_us=37132381 task=sensor
+TRACE i=55 t_us=37134444 task=app
+TRACE i=56 t_us=37134765 task=sensor
+TRACE i=57 t_us=37134985 task=oled
+TRACE i=58 t_us=37228898 task=IDLE
+TRACE i=59 t_us=37268947 task=app
+TRACE i=60 t_us=37273783 task=oled
+TRACE i=61 t_us=37329077 task=sensor
+TRACE i=62 t_us=37329311 task=oled
+TRACE i=63 t_us=37335138 task=sensor
+load oled off
+OK: load oled OFF

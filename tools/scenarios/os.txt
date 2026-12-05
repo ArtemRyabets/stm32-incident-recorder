@@ -1,0 +1,41 @@
+# Сценарії, специфічні для ОС (методичка ЛР4, п. 7.2) — лише прошивка FreeRTOS
+cmd set shock 50000
+cmd set light 4000
+cmd load oled on
+# 1. Інверсія пріоритетів: oled (1) тримає шину, hog (2) займає процесор, sensor (3) чекає шину
+cmd os lock mutex
+cmd os hog 100
+cmd stats reset
+wait 40
+cmd stats
+cmd os lock sem
+cmd stats reset
+wait 40
+cmd stats
+cmd os lock mutex
+cmd os hog 0
+# 2. Голодування: hog (2) не блокується — oled (1) і idle (0) не отримують процесора
+cmd os hog 500
+cmd stats reset
+wait 10
+cmd tasks
+cmd stats
+cmd os hog 0
+# 3. Вичерпання черги: 20 команд одним блоком (140 Б) у чергу RX на 64 Б
+cmd stats reset
+burst status 20
+wait 8
+cmd stats
+# 4. Вартість перемикання контексту
+cmd os ctxsw
+# 5. Хронологія задач під час натискання (без навантаження OLED, щоб буфер trace не заповнився за 1 с)
+cmd load oled off
+prompt Щойно з'явиться 'OK: trace on' — натисніть кнопку 2–3 рази протягом 4 с
+cmd trace on
+wait 4
+cmd trace
+# 6. Стан heap після сценаріїв (вичерпання heap — окрема збірка з APP_HEAP_SIZE, див. docs)
+cmd heap
+# 7. Переповнення стека (останнім: хук зупиняє програму)
+cmd os stackovf
+wait 3
