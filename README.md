@@ -87,6 +87,17 @@ make test        # Хостові юніт-тести (Unity) + звіт пок�
 * **Сценарії:** S1 (простій), S2 (номінальний), S3 (найгірший), відмова MPU6050, точка зламу, старт — логи в `docs/metrics/`, порядок відтворення — у `docs/baseline-lab4.md`.
 * **Ключові результати:** у S3 реакція на кнопку до 196.8 мс, тік до 200.4 мс, потік 8 команд UART — 0 виконано; точка зламу з навантаженням OLED — 99.4 мс.
 
+## Лабораторна робота №5 (QP/C на FreeRTOS)
+
+- Проєкт активних об'єктів: [docs/qp-design.md](docs/qp-design.md)
+- Діаграми станів, взаємодії і послідовності: [docs/statecharts/](docs/statecharts/)
+- Порівняння super loop, FreeRTOS і QP/C: [docs/comparison.md](docs/comparison.md)
+- Звіт: [docs/lab5-report.md](docs/lab5-report.md)
+
+### Ліцензія сторонніх компонентів
+
+Прошивка ЛР5 використовує фреймворк QP/C 8.1.6 (Quantum Leaps), який поширюється за подвійною ліцензією: GPLv3 або комерційною. У цьому навчальному проєкті QP/C використано на умовах GPLv3 (`firmware/Middlewares/qpc/LICENSES/`). FreeRTOS-Kernel поширюється за ліцензією MIT.
+
 ```bash
 make mem-report                               # Звіт про пам'ять: регіони, символи, стек (.su), heap
 make analyze-la LOG=docs/metrics/S3.log       # Аналіз wokwi.vcd у вікні сценарію (тік, джитер, реакція на кнопку)
