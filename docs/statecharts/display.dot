@@ -1,0 +1,11 @@
+digraph Display {
+  rankdir=LR; fontname="DejaVu Sans"; node [fontname="DejaVu Sans", shape=box, style=rounded, fontsize=10]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="AO Display (пріоритет 1) — перемальовування SSD1306 рядками"; labelloc=t;
+  init [shape=point];
+  idle [label="Disp_idle\nOLED_SET_LOAD / loadOled = b0\nOLED_SNAP [немає змінених рядків] / stat oled\nBUS_DONE / ігнорується"];
+  drawing [label="Disp_drawing\nOLED_SNAP / pending = знімок\nBUS_DONE [chunkIdx < 32] / BUS_REQ(блок 4 Б) → Bus\nBUS_DONE [рядок готовий, є ще змінений] / BUS_REQ(вікно)\nOLED_SET_LOAD / loadOled = b0"];
+  init -> idle;
+  idle -> drawing [label="OLED_SNAP [є змінений рядок] / BUS_REQ(вікно) → Bus"];
+  drawing -> idle [label="BUS_DONE [кадр готовий, немає pending]\nBUS_DONE [помилка шини] / кадр скасовано"];
+  drawing -> drawing [label="BUS_DONE [кадр готовий, є pending] /\ncur = pending; новий кадр"];
+}

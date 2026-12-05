@@ -2,7 +2,7 @@
 #include "stm32c0xx_hal.h"
 
 #define PERF_MUL_SHIFT 21U
-#define PERF_GUARD_US 20U /* захисна зона після перезавантаження SysTick, мкс */
+#define PERF_GUARD_US 50U /* захисна зона після перезавантаження SysTick, мкс; ЛР5: TICKPHASE max 44 мкс > 20 */
 
 static volatile uint32_t s_last_us = 0U;       /* останнє повернуте значення */
 static volatile uint32_t s_last_ms = 0U;       /* його мілісекундна частина */

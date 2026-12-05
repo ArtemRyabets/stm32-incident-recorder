@@ -1,0 +1,146 @@
+set shock 50000
+OK: shock_thresh=50000
+set light 4000
+OK: light_thresh=4000
+load oled on
+OK: load oled ON
+et period 10
+Unknown command. Type 'help'.
+stats rset
+Unknown command. Type 'help'.
+evt clear
+OK: event log cleared
+stats
+RUN fw=1587c32-dirty t_ms=52615 since_reset_ms=51897 period_ms=200 fault_mpu=0 load_oled=1
+STAT name=cli n=6 min_us=2309 avg_us=3163 max_us=4106
+STAT name=sensors n=259 min_us=2385 avg_us=2417 max_us=2442
+STAT name=rec n=259 min_us=30 avg_us=30 max_us=30
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=259 min_us=16 avg_us=16 max_us=17
+STAT name=oled n=258 min_us=1001 avg_us=84171 max_us=526277
+STAT name=tick n=259 min_us=3013 avg_us=3115 max_us=3212
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=13 avg_us=14 max_us=52
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=260 min_us=148 avg_us=150 max_us=151
+STAT name=bus_rt n=260 min_us=1949 avg_us=2013 max_us=2038
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=813 min_us=26 avg_us=33 max_us=84
+JIT name=tick period_us=200000 n=259 min_us=-3334 max_us=2739 missed=0
+JITAT name=tick min_at_us=1480176 max_at_us=1283510
+LOAD window_us=1000000 n=48 last_pct=67 min_pct=2 max_pct=67
+PERF source=systick reads=14556 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=52747 min_us=2 max_us=44
+GUARD zone_us=50 hits=34
+UART rx_bytes=87 ore=0
+I2C mpu_err=0 bus_err=0
+BTN edges=0 accepted=0 missed=0
+QP tick_hz=1000 hog_ms=0 btn_deb=0 fault_bus=0 unexp=0 lost_lines=0
+set period 100
+OK: period_ms=100
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+stats
+RUN fw=1587c32-dirty t_ms=86827 since_reset_ms=25501 period_ms=100 fault_mpu=0 load_oled=1
+STAT name=cli n=2 min_us=3121 avg_us=6525 max_us=9929
+STAT name=sensors n=256 min_us=2427 avg_us=2431 max_us=2433
+STAT name=rec n=256 min_us=30 avg_us=30 max_us=30
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=256 min_us=16 avg_us=16 max_us=17
+STAT name=oled n=7 min_us=3299874 avg_us=3299950 max_us=3300029
+STAT name=tick n=256 min_us=3110 avg_us=3122 max_us=3192
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=13 avg_us=14 max_us=52
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=256 min_us=150 avg_us=150 max_us=150
+STAT name=bus_rt n=256 min_us=2026 avg_us=2027 max_us=2028
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=400 min_us=31 avg_us=33 max_us=84
+JIT name=tick period_us=100000 n=256 min_us=-21 max_us=21 missed=0
+JITAT name=tick min_at_us=62028176 max_at_us=61928197
+LOAD window_us=1000000 n=24 last_pct=7 min_pct=7 max_pct=8
+PERF source=systick reads=21118 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=86964 min_us=2 max_us=44
+GUARD zone_us=50 hits=47
+UART rx_bytes=16 ore=0
+I2C mpu_err=0 bus_err=0
+BTN edges=0 accepted=0 missed=0
+QP tick_hz=1000 hog_ms=0 btn_deb=0 fault_bus=0 unexp=0 lost_lines=0
+set period 90
+OK: period_ms=90
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+stats
+RUN fw=1587c32-dirty t_ms=121772 since_reset_ms=25700 period_ms=90 fault_mpu=0 load_oled=1
+STAT name=cli n=2 min_us=3096 avg_us=4774 max_us=6452
+STAT name=sensors n=286 min_us=2427 avg_us=2432 max_us=2464
+STAT name=rec n=286 min_us=30 avg_us=30 max_us=30
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=286 min_us=17 avg_us=17 max_us=17
+STAT name=oled n=9 min_us=2969930 avg_us=2969951 max_us=2969974
+STAT name=tick n=286 min_us=3110 avg_us=3122 max_us=3201
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=13 avg_us=14 max_us=52
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=287 min_us=150 avg_us=150 max_us=160
+STAT name=bus_rt n=287 min_us=2027 avg_us=2028 max_us=2060
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=403 min_us=31 avg_us=31 max_us=31
+JIT name=tick period_us=90000 n=286 min_us=-1 max_us=0 missed=0
+JITAT name=tick min_at_us=121839175 max_at_us=96189176
+LOAD window_us=1000000 n=23 last_pct=8 min_pct=8 max_pct=9
+PERF source=systick reads=26317 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=121905 min_us=2 max_us=44
+GUARD zone_us=50 hits=51
+UART rx_bytes=16 ore=0
+I2C mpu_err=0 bus_err=0
+BTN edges=0 accepted=0 missed=0
+QP tick_hz=1000 hog_ms=0 btn_deb=0 fault_bus=0 unexp=0 lost_lines=0
+set period 50
+OK: period_ms=50
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+stats
+RUN fw=1587c32-dirty t_ms=156249 since_reset_ms=25199 period_ms=50 fault_mpu=0 load_oled=1
+STAT name=cli n=2 min_us=3156 avg_us=4788 max_us=6420
+STAT name=sensors n=504 min_us=2426 avg_us=2432 max_us=2453
+STAT name=rec n=504 min_us=30 avg_us=30 max_us=30
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=505 min_us=16 avg_us=16 max_us=17
+STAT name=oled n=15 min_us=1649874 avg_us=1649951 max_us=1650027
+STAT name=tick n=505 min_us=3109 avg_us=3119 max_us=3194
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=13 avg_us=13 max_us=51
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+STAT name=isr_to_task n=0 min_us=0 avg_us=0 max_us=0
+STAT name=i2c_wait n=506 min_us=150 avg_us=150 max_us=151
+STAT name=bus_rt n=506 min_us=1990 avg_us=2028 max_us=2049
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=395 min_us=30 avg_us=33 max_us=85
+JIT name=tick period_us=50000 n=505 min_us=-21 max_us=21 missed=0
+JITAT name=tick min_at_us=131674176 max_at_us=131624197
+LOAD window_us=1000000 n=25 last_pct=14 min_pct=14 max_pct=15
+PERF source=systick reads=34997 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=156389 min_us=2 max_us=89
+GUARD zone_us=50 hits=54
+UART rx_bytes=16 ore=0
+I2C mpu_err=0 bus_err=0
+BTN edges=0 accepted=0 missed=0
+QP tick_hz=1000 hog_ms=0 btn_deb=0 fault_bus=0 unexp=0 lost_lines=0
+load oled off
+OK: load oled OFF
+se period 200
+Unknown command. Type 'help'.

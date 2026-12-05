@@ -1,0 +1,12 @@
+digraph Console {
+  compound=true; fontname="DejaVu Sans"; node [fontname="DejaVu Sans", shape=box, style=rounded, fontsize=10]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="AO Console (пріоритет 3) — єдиний, хто пише в UART"; labelloc=t;
+  init [shape=point];
+  subgraph cluster_common { label="Con_common\nPRINT_LINE / PRINT_CONST / вивід рядка в USART2"; style=rounded;
+    waitBus [label="Con_waitBus\nCONSOLE_START / selftest: BUS_REQ → Bus\nCMD_LINE / QActive_defer (черга 6)\nBUS_DONE / наступний крок selftest або diag"];
+    ready [label="Con_ready\nentry / QActive_recall\nCMD_LINE / ехо; виконання команди"];
+  }
+  init -> waitBus [label="/ POST CONSOLE_START собі"];
+  waitBus -> ready [label="BUS_DONE [останній крок] / банер, [BOOT]"];
+  ready -> waitBus [label="CMD_LINE [selftest | diag nack] / BUS_REQ → Bus"];
+}

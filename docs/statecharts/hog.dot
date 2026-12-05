@@ -1,0 +1,10 @@
+digraph Hog {
+  rankdir=LR; fontname="DejaVu Sans"; node [fontname="DejaVu Sans", shape=box, style=rounded, fontsize=10]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="AO Hog (пріоритет 2) — навантаження для сценаріїв п. 9.2"; labelloc=t;
+  init [shape=point];
+  idle [label="Hog_idle"];
+  busy [label="Hog_busy\nentry / POST HOG_STEP собі\nexit / disarm wakeTe\nHOG_STEP, HOG_WAKE [hogMs < 500] / spin hogMs; arm wakeTe (500 − hogMs)\nHOG_STEP [hogMs ≥ 500] / spin 2 мс; POST HOG_STEP собі (голодування)"];
+  init -> idle;
+  idle -> busy [label="HOG_SET [ms > 0]"];
+  busy -> idle [label="HOG_SET [ms == 0]"];
+}

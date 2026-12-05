@@ -1,0 +1,24 @@
+digraph Interaction {
+  rankdir=TB; fontname="DejaVu Sans"; node [fontname="DejaVu Sans", fontsize=10]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="Взаємодія AO (суцільні — пряме надсилання, пунктир — публікація, сірі — часові події)"; labelloc=t;
+  exti [label="EXTI кнопки", shape=cds]; uart [label="USART2 RX ISR", shape=cds]; tick [label="Тік FreeRTOS\n(vApplicationTickHook)", shape=cds];
+  ctrl [label="Controller (6)", shape=box, style="rounded"];
+  bus [label="Bus (5)\nвласник I²C", shape=box, style="rounded,filled", fillcolor="#f4c7c3"];
+  sens [label="Sensor (4)", shape=box, style=rounded];
+  con [label="Console (3)\nвласник UART TX", shape=box, style="rounded,filled", fillcolor="#f4c7c3"];
+  hog [label="Hog (2)", shape=box, style=rounded];
+  disp [label="Display (1)", shape=box, style=rounded];
+  i2c [label="I²C: MPU6050,\nSSD1306", shape=cylinder];
+  exti -> ctrl [label="BTN_PRESS"];
+  uart -> con [label="CMD_LINE"];
+  tick -> sens [label="SENSOR_TICK, SENSOR_RETRY", color=gray, fontcolor=gray];
+  tick -> bus [label="BUS_RECOVER", color=gray, fontcolor=gray];
+  tick -> hog [label="HOG_WAKE", color=gray, fontcolor=gray];
+  sens -> bus [label="BUS_REQ"]; disp -> bus [label="BUS_REQ"]; con -> bus [label="BUS_REQ (selftest, diag)"];
+  bus -> sens [label="BUS_DONE"]; bus -> disp [label="BUS_DONE"]; bus -> con [label="BUS_DONE"];
+  bus -> i2c [dir=both, label="єдиний доступ"];
+  sens -> ctrl [label="SAMPLE_READY", style=dashed];
+  ctrl -> disp [label="OLED_SNAP (POST_X)"];
+  con -> ctrl [label="CMD_REC"]; con -> sens [label="SET_PERIOD, SET_FAULT"]; con -> bus [label="BUS_SET_FAULT"]; con -> disp [label="OLED_SET_LOAD"]; con -> hog [label="HOG_SET"];
+  ctrl -> con [label="PRINT_LINE / PRINT_CONST"]; sens -> con [label="PRINT_CONST"]; bus -> con [label="PRINT_CONST"];
+}
