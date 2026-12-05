@@ -170,6 +170,30 @@ bus_status_t ssd1306_clear(ssd1306_t *dev)
   return BUS_OK;
 }
 
+void ssd1306_render_row_buf(const char *text, uint8_t out_buf[128])
+{
+  memset(out_buf, 0x00, 128U);
+  if (text == NULL) { return; }
+  for (uint8_t pos = 0; pos < SSD1306_MAX_COLS && text[pos] != '\0'; pos++)
+  {
+    const uint8_t *rows = get_glyph(text[pos]);
+    uint8_t x = (uint8_t)(pos * 6U);
+    for (uint8_t col = 0; col < 5U; col++)
+    {
+      uint8_t col_bits = 0;
+      uint8_t mask = (uint8_t)(1U << (4U - col));
+      for (uint8_t row = 0; row < 7U; row++)
+      {
+        if ((rows[row] & mask) != 0U)
+        {
+          col_bits |= (uint8_t)(1U << row);
+        }
+      }
+      out_buf[x + col] = col_bits;
+    }
+  }
+}
+
 bus_status_t ssd1306_draw_line(ssd1306_t *dev, uint8_t page, const char *text)
 {
   if (dev == NULL || page >= SSD1306_PAGES || text == NULL)
@@ -193,26 +217,7 @@ bus_status_t ssd1306_draw_line(ssd1306_t *dev, uint8_t page, const char *text)
 
   uint8_t buf[129];
   buf[0] = 0x40;
-  memset(&buf[1], 0x00, 128U);
-
-  for (uint8_t pos = 0; pos < SSD1306_MAX_COLS && norm[pos] != '\0'; pos++)
-  {
-    const uint8_t *rows = get_glyph(norm[pos]);
-    uint8_t x = (uint8_t)(1U + pos * 6U);
-    for (uint8_t col = 0; col < 5U; col++)
-    {
-      uint8_t col_bits = 0;
-      uint8_t mask = (uint8_t)(1U << (4U - col));
-      for (uint8_t row = 0; row < 7U; row++)
-      {
-        if ((rows[row] & mask) != 0U)
-        {
-          col_bits |= (uint8_t)(1U << row);
-        }
-      }
-      buf[x + col] = col_bits;
-    }
-  }
+  ssd1306_render_row_buf(norm, &buf[1]);
 
   bus_status_t st = set_page_window(dev, page);
   if (st != BUS_OK)
