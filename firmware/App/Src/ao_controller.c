@@ -51,12 +51,20 @@ static void ctrl_post_state_msg(Controller * const me, RecState prev, RecState c
 static void ctrl_post_alert_msg(Controller * const me, const RecEvent *ev) {
     uint32_t t0 = bsp_now_us();
     char buf[LINE_EVT_MAX];
-    snprintf(buf, sizeof(buf), "[ALERT #%u] t=%lu TRIG=%s dA=%lu L=%u\r\n",
+    snprintf(buf, sizeof(buf), "[ALERT #%u] t=%lu ms | TRIG=%s | dACC=%lu | LDR=%u\r\n",
              (unsigned)ev->id, (unsigned long)ev->uptime_ms,
              rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc,
              (unsigned)ev->ldr);
     console_post_line(&me->super, buf);
     bsp_stat_msg(bsp_now_us() - t0);
+}
+
+/* Той самий текст відповіді на arm, що в ЛР3-ЛР4 */
+static void ctrl_post_armed_ok(Controller * const me) {
+    char buf[LINE_EVT_MAX];
+    snprintf(buf, sizeof(buf), "OK: ARMED (base LDR=%u, ACC=(%d,%d,%d))\r\n",
+             (unsigned)me->rec.base_ldr, (int)me->rec.base_ax, (int)me->rec.base_ay, (int)me->rec.base_az);
+    console_post_line(&me->super, buf);
 }
 
 static void ctrl_update_leds(Controller * const me) {
@@ -84,7 +92,7 @@ static void ctrl_handle_cmd(Controller * const me, SmallEvt const * const ce) {
         snprintf(buf, sizeof(buf), "State=%s | Events=%u | t=%lu ms\r\n",
                  rec_state_str(me->rec.state), (unsigned)me->rec.total_events, (unsigned long)now_ms);
         console_post_line(&me->super, buf);
-        snprintf(buf, sizeof(buf), "ACC=(%d,%d,%d) dACC=%lu | LDR=%u(%u)\r\n",
+        snprintf(buf, sizeof(buf), "Sensors: ACC=(%d,%d,%d) dACC=%lu | LDR=%u (base=%u)\r\n",
                  (int)me->lastAx, (int)me->lastAy, (int)me->lastAz,
                  (unsigned long)me->rec.last_delta_acc, (unsigned)me->lastLdr, (unsigned)me->rec.base_ldr);
         console_post_line(&me->super, buf);
@@ -96,13 +104,13 @@ static void ctrl_handle_cmd(Controller * const me, SmallEvt const * const ce) {
         if (me->rec.log_count == 0U) {
             console_post_const(&me->super, "Log is empty.\r\n");
         } else {
-            snprintf(buf, sizeof(buf), "=== Incident Log (%u / %u) ===\r\n",
+            snprintf(buf, sizeof(buf), "=== Incident Log (%u stored / %u total) ===\r\n",
                      (unsigned)me->rec.log_count, (unsigned)me->rec.total_events);
             console_post_line(&me->super, buf);
             uint8_t start = (uint8_t)((me->rec.log_head + REC_LOG_CAPACITY - me->rec.log_count) % REC_LOG_CAPACITY);
             for (uint8_t i = 0U; i < me->rec.log_count; i++) {
                 const RecEvent *ev = &me->rec.log[(start + i) % REC_LOG_CAPACITY];
-                snprintf(buf, sizeof(buf), " #%u t=%lu %s dA=%lu L=%u\r\n",
+                snprintf(buf, sizeof(buf), "  #%u | t=%lu ms | TRIG=%-5s | dACC=%lu | LDR=%u\r\n",
                          (unsigned)ev->id, (unsigned long)ev->uptime_ms,
                          rec_trigger_str(ev->trigger), (unsigned long)ev->delta_acc, (unsigned)ev->ldr);
                 console_post_line(&me->super, buf);
@@ -198,7 +206,7 @@ static QState Ctrl_disarmed(Controller * const me, QEvt const * const e) {
         SmallEvt const * const ce = Q_EVT_CAST(SmallEvt);
         if (ce->b0 == REC_CMD_ARM) {
             rec_arm(&me->rec, me->lastAx, me->lastAy, me->lastAz, me->lastLdr);
-            console_post_const(&me->super, "OK: ARMED\r\n");
+            ctrl_post_armed_ok(me);
             return Q_TRAN(&Ctrl_armed);
         }
         if (ce->b0 == REC_CMD_DISARM) {
@@ -223,7 +231,7 @@ static QState Ctrl_guarded(Controller * const me, QEvt const * const e) {
         }
         if (ce->b0 == REC_CMD_ARM) {
             rec_arm(&me->rec, me->lastAx, me->lastAy, me->lastAz, me->lastLdr);
-            console_post_const(&me->super, "OK: ARMED\r\n");
+            ctrl_post_armed_ok(me);
             return Q_TRAN(&Ctrl_armed);
         }
         return Q_SUPER(&Ctrl_active);

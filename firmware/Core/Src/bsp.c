@@ -367,6 +367,19 @@ void bsp_print_stats(void) {
              (unsigned long)platform_perf_reads(), (unsigned long)platform_perf_glitches(),
              (unsigned long)platform_perf_glitch_max_us(), (unsigned long)platform_perf_glitch_isr());
     bsp_uart_write(line);
+    /* Ті самі рядки, що в ЛР3-ЛР4: фаза тіку і захисна зона. Детальні рядки GLITCH
+     * не виводяться: з ними прошивка не вміщується у 32 КБ Flash; кількість і
+     * максимальний відскок збоїв уже є в рядку PERF. */
+    uint32_t pn = 0U;
+    int32_t pmin = 0;
+    int32_t pmax = 0;
+    platform_perf_tick_phase(&pn, &pmin, &pmax);
+    snprintf(line, sizeof(line), "TICKPHASE n=%lu min_us=%ld max_us=%ld\r\n",
+             (unsigned long)pn, (long)pmin, (long)pmax);
+    bsp_uart_write(line);
+    snprintf(line, sizeof(line), "GUARD zone_us=20 hits=%lu\r\n",
+             (unsigned long)platform_perf_guard_hits());
+    bsp_uart_write(line);
     snprintf(line, sizeof(line), "UART rx_bytes=%lu ore=%lu\r\n",
              (unsigned long)(platform_uart_rx_bytes() - g_uart_rx_base),
              (unsigned long)(platform_uart_ore_count() - g_uart_ore_base));
@@ -423,7 +436,8 @@ void bsp_print_qstat(void) {
             bsp_uart_write(line);
         }
     }
-    snprintf(line, sizeof(line), "DEFER Console min_free=%u/6\r\n", (unsigned)l_deferMin);
+    /* QEQueue має qLen + 1 місце (frontEvt), тобто 6 + 1 = 7 */
+    snprintf(line, sizeof(line), "DEFER Console min_free=%u/7\r\n", (unsigned)l_deferMin);
     bsp_uart_write(line);
     for (uint_fast8_t k = 1U; k <= 3U; k++) {
         snprintf(line, sizeof(line), "POOL %u min_free=%u free=%u use=%u\r\n",

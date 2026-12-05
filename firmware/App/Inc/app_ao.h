@@ -26,7 +26,7 @@
 #define AO_PRIO_DISPLAY    1U
 
 #define OLED_CHUNK_BYTES   16U
-#define LINE_EVT_MAX       52U
+#define LINE_EVT_MAX       72U  /* найдовший рядок ЛР3-ЛР4: [ALERT ...] і рядок журналу, 62-66 символів */
 #define BUS_REQ_DATA_MAX   20U
 
 enum AppSignals {

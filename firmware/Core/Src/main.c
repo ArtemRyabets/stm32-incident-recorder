@@ -38,12 +38,12 @@ static QEvtPtr l_dispQSto[4];
 #define STK_HOG_WORDS 64U
 #endif
 
-static StackType_t l_busStk[96];
-static StackType_t l_ctrlStk[144];
-static StackType_t l_sensStk[96];
-static StackType_t l_conStk[240];
+static StackType_t l_busStk[112];   /* виміряно: використано 72 слова */
+static StackType_t l_ctrlStk[224];  /* після ALERT і log при 192 словах лишалось 17 */
+static StackType_t l_sensStk[112];  /* виміряно: використано 84 слова */
+static StackType_t l_conStk[256];   /* 240 слів: запас 20 (selftest, stats) */
 static StackType_t l_hogStk[STK_HOG_WORDS];
-static StackType_t l_dispStk[128];
+static StackType_t l_dispStk[192]; /* 128 слів -> FATAL stack overflow in Display (snprintf рядків OLED) */
 
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
@@ -95,12 +95,16 @@ int main(void) {
     QActive_setAttr(AO_Hog,        TASK_NAME_ATTR, "Hog");
     QActive_setAttr(AO_Display,    TASK_NAME_ATTR, "Display");
 
+    /* Порядок старту важливий: QActive_start() одразу виконує початковий перехід AO,
+     * і події, які AO надсилає в ньому, мають потрапити в уже створену чергу отримувача.
+     * Controller в entry стану disarmed надсилає OLED_SNAP до Display, тому Display
+     * стартує раніше за Controller (інакше Q_onError qf_port/130 при старті). */
     QActive_start(AO_Bus,        AO_PRIO_BUS,        l_busQSto,  Q_DIM(l_busQSto),  l_busStk,  sizeof(l_busStk),  (void *)0);
-    QActive_start(AO_Controller, AO_PRIO_CONTROLLER, l_ctrlQSto, Q_DIM(l_ctrlQSto), l_ctrlStk, sizeof(l_ctrlStk), (void *)0);
-    QActive_start(AO_Sensor,     AO_PRIO_SENSOR,     l_sensQSto, Q_DIM(l_sensQSto), l_sensStk, sizeof(l_sensStk), (void *)0);
+    QActive_start(AO_Display,    AO_PRIO_DISPLAY,    l_dispQSto, Q_DIM(l_dispQSto), l_dispStk, sizeof(l_dispStk), (void *)0);
     QActive_start(AO_Console,    AO_PRIO_CONSOLE,    l_conQSto,  Q_DIM(l_conQSto),  l_conStk,  sizeof(l_conStk),  (void *)0);
     QActive_start(AO_Hog,        AO_PRIO_HOG,        l_hogQSto,  Q_DIM(l_hogQSto),  l_hogStk,  sizeof(l_hogStk),  (void *)0);
-    QActive_start(AO_Display,    AO_PRIO_DISPLAY,    l_dispQSto, Q_DIM(l_dispQSto), l_dispStk, sizeof(l_dispStk), (void *)0);
+    QActive_start(AO_Sensor,     AO_PRIO_SENSOR,     l_sensQSto, Q_DIM(l_sensQSto), l_sensStk, sizeof(l_sensStk), (void *)0);
+    QActive_start(AO_Controller, AO_PRIO_CONTROLLER, l_ctrlQSto, Q_DIM(l_ctrlQSto), l_ctrlStk, sizeof(l_ctrlStk), (void *)0);
 
     bsp_register_ao(AO_Bus,        (uint8_t)Q_DIM(l_busQSto));
     bsp_register_ao(AO_Controller, (uint8_t)Q_DIM(l_ctrlQSto));
