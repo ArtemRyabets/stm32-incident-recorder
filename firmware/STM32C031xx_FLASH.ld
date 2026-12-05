@@ -57,7 +57,7 @@ _estack = ORIGIN(RAM) + LENGTH(RAM);    /* end of RAM */
 _sstack = _estack - _Min_Stack_Size;
 /* Generate a link error if heap and stack don't fit into RAM */
 _Min_Heap_Size = 0x200;      /* required amount of heap  */
-_Min_Stack_Size = 0x300; /* ЛР4: лише стек переривань (MSP) і ініціалізація до старту ядра; стеки задач — у heap FreeRTOS. ЛР3: 0x800 */
+_Min_Stack_Size = 0x360; /* ЛР5: стек переривань (MSP); при 0x300 зайнято 736 з 768 байт. ЛР4: 0x300, ЛР3: 0x800 */
 
 /* Specify the memory areas */
 MEMORY

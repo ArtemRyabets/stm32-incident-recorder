@@ -30,7 +30,7 @@ static QEvtPtr l_ctrlQSto[8];
 static QEvtPtr l_sensQSto[4];
 static QEvtPtr l_conQSto[12];
 static QEvtPtr l_hogQSto[4];
-static QEvtPtr l_dispQSto[4];
+static QEvtPtr l_dispQSto[6]; /* 4 -> переповнення в S3 при частих натисканнях */
 
 #ifdef APP_STACK_OVF
 #define STK_HOG_WORDS 48U

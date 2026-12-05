@@ -37,7 +37,13 @@ static void ctrl_post_oled(Controller * const me) {
     ev->u0 = me->rec.last_delta_acc;
     ev->u1 = (uint32_t)me->rec.total_events | ((uint32_t)((last != (const RecEvent *)0) ? last->id : 0U) << 16);
     ev->u2 = me->lastLdr;
-    QACTIVE_POST(AO_Display, &ev->super, &me->super);
+    /* Знімок стану: новий знімок замінює старий, тож втрата проміжного
+     * допустима. Запас 1 місце в черзі Display лишається для BUS_DONE від Bus
+     * (у Display не більше одного запиту до шини одночасно). Без запасу
+     * в S3 черга Display (4) переповнилась -> Q_onError qf_port 130. */
+    if (!QACTIVE_POST_X(AO_Display, &ev->super, 1U, &me->super)) {
+        bsp_inc_lost_snap();
+    }
 }
 
 static void ctrl_post_state_msg(Controller * const me, RecState prev, RecState cur) {

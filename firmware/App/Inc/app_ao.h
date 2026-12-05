@@ -189,6 +189,7 @@ void bsp_stat_i2c_wait(uint32_t wait_us, uint32_t rt_us);
 void bsp_period_mark(uint32_t now_us);
 void bsp_inc_mpu_err(void);
 void bsp_inc_bus_err(void);
+void bsp_inc_lost_snap(void);
 void bsp_inc_unexp_ignored(void);
 void bsp_set_defer_min(uint8_t min_free);
 void bsp_spin_ms(uint32_t ms);

@@ -1,0 +1,122 @@
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+[STATE] DISARMED -> ARMED
+[ALERT #1] t=32482 ms | TRIG=SHOCK | dACC=27033 | LDR=975
+ack
+OK: ALERT acknowledged -> ARMED
+status
+State=ARMED | Events=1 | t=55696 ms
+Sensors: ACC=(0,0,16384) dACC=0 | LDR=975 (base=975)
+Thresholds: shock=4000 | light=300
+[ALERT #2] t=59482 ms | TRIG=LIGHT | dACC=0 | LDR=3868
+ack
+OK: ALERT acknowledged -> ARMED
+log
+=== Incident Log (2 stored / 2 total) ===
+  #1 | t=32482 ms | TRIG=SHOCK | dACC=27033 | LDR=975
+  #2 | t=59482 ms | TRIG=LIGHT | dACC=0 | LDR=3868
+[STATE] ARMED -> DISARMED
+stats
+RUN fw=1587c32-dirty t_ms=97902 since_reset_ms=87428 period_ms=200 fault_mpu=0 load_oled=0
+STAT name=cli n=6 min_us=1114 avg_us=3204 max_us=6412
+STAT name=sensors n=438 min_us=2389 avg_us=2395 max_us=2435
+STAT name=rec n=441 min_us=17 avg_us=31 max_us=71
+STAT name=msg n=4 min_us=756 avg_us=998 max_us=1261
+STAT name=leds n=444 min_us=16 avg_us=17 max_us=19
+STAT name=oled n=441 min_us=962 avg_us=9794 max_us=397358
+STAT name=tick n=438 min_us=3055 avg_us=3097 max_us=4415
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+STAT name=perf_overhead n=100 min_us=13 avg_us=13 max_us=51
+STAT name=btn_accept n=2 min_us=251 avg_us=285 max_us=319
+STAT name=btn_led n=2 min_us=352 avg_us=378 max_us=405
+STAT name=isr_to_task n=3 min_us=222 avg_us=249 max_us=302
+STAT name=i2c_wait n=438 min_us=149 avg_us=150 max_us=188
+STAT name=bus_rt n=438 min_us=1956 avg_us=1991 max_us=2030
+STAT name=ctx_switch n=0 min_us=0 avg_us=0 max_us=0
+STAT name=os_tick n=1367 min_us=26 avg_us=33 max_us=84
+JIT name=tick period_us=200000 n=437 min_us=-3557 max_us=3486 missed=0
+JITAT name=tick min_at_us=60080176 max_at_us=53283662
+LOAD window_us=1000000 n=81 last_pct=2 min_pct=2 max_pct=73
+PERF source=systick reads=9022 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=98034 min_us=2 max_us=85
+GUARD zone_us=50 hits=21
+UART rx_bytes=35 ore=0
+I2C mpu_err=0 bus_err=0
+BTN edges=307 accepted=2 missed=0
+QP tick_hz=1000 hog_ms=0 btn_deb=1 fault_bus=0 unexp=0 lost_lines=0
+evt
+EVTLOG fw=1587c32-dirty n=59 dropped=0
+EVT t_us=16336286 name=btn_press
+EVT t_us=16336537 name=btn_accept
+EVT t_us=16336638 name=led_update
+EVT t_us=16369616 name=btn_press
+EVT t_us=16340585 name=oled_start
+EVT t_us=16472479 name=oled_done
+EVT t_us=16483536 name=oled_start
+EVT t_us=16613911 name=oled_done
+EVT t_us=32482890 name=alert
+EVT t_us=32490320 name=oled_start
+EVT t_us=32887678 name=oled_done
+EVT t_us=32887726 name=oled_start
+EVT t_us=33018915 name=oled_done
+EVT t_us=33083538 name=oled_start
+EVT t_us=33214733 name=oled_done
+EVT t_us=33283537 name=oled_start
+EVT t_us=33414714 name=oled_done
+EVT t_us=33483538 name=oled_start
+EVT t_us=33614717 name=oled_done
+EVT t_us=33683536 name=oled_start
+EVT t_us=33814715 name=oled_done
+EVT t_us=34083583 name=oled_start
+EVT t_us=34214615 name=oled_done
+EVT t_us=34883499 name=oled_start
+EVT t_us=35014362 name=oled_done
+EVT t_us=53234232 name=oled_start
+EVT t_us=53368727 name=oled_done
+EVT t_us=59482890 name=alert
+EVT t_us=59489940 name=oled_start
+EVT t_us=59887114 name=oled_done
+EVT t_us=59887162 name=oled_start
+EVT t_us=60018064 name=oled_done
+EVT t_us=60083539 name=oled_start
+EVT t_us=60214403 name=oled_done
+EVT t_us=60283537 name=oled_start
+EVT t_us=60414465 name=oled_done
+EVT t_us=60483537 name=oled_start
+EVT t_us=60614466 name=oled_done
+EVT t_us=60683538 name=oled_start
+EVT t_us=60814362 name=oled_done
+EVT t_us=60883625 name=oled_start
+EVT t_us=61014468 name=oled_done
+EVT t_us=61083537 name=oled_start
+EVT t_us=61214395 name=oled_done
+EVT t_us=61483520 name=oled_start
+EVT t_us=61614375 name=oled_done
+EVT t_us=61683538 name=oled_start
+EVT t_us=61814362 name=oled_done
+EVT t_us=61883537 name=oled_start
+EVT t_us=62014361 name=oled_done
+EVT t_us=62083622 name=oled_start
+EVT t_us=62214486 name=oled_done
+EVT t_us=80249232 name=oled_start
+EVT t_us=80383807 name=oled_done
+EVT t_us=85557882 name=btn_press
+EVT t_us=85558201 name=btn_accept
+EVT t_us=85558287 name=led_update
+EVT t_us=85562232 name=oled_start
+EVT t_us=85698301 name=oled_done
+mem
+MEM stack_used=728 stack_reserved=864 heap_used=0 heap_reserved=512
+tasks
+TASK name=Bus prio=5 run_us=4317298 cpu_pct=4.6 stack_free_min_words=40
+TASK name=Ctrl prio=6 run_us=204470 cpu_pct=0.2 stack_free_min_words=36
+TASK name=Sensor prio=4 run_us=528781 cpu_pct=0.5 stack_free_min_words=28
+TASK name=Console prio=3 run_us=464220 cpu_pct=0.5 stack_free_min_words=29
+TASK name=Hog prio=2 run_us=0 cpu_pct=0.0 stack_free_min_words=35
+TASK name=Display prio=1 run_us=939132 cpu_pct=1.0 stack_free_min_words=34
+TASK name=IDLE prio=0 run_us=86194510 cpu_pct=93.0 stack_free_min_words=43
+TASKS window_us=92624233
+heap
+HEAP free=0 min_ever_free=0 total=0 (static QP/C)

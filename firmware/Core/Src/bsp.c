@@ -45,6 +45,7 @@ static volatile uint32_t g_mpu_err = 0U;
 static volatile uint32_t g_bus_err = 0U;
 static volatile uint32_t g_lost_lines = 0U;
 static volatile uint32_t g_lost_btn   = 0U;
+static volatile uint32_t g_lost_snap  = 0U; /* знімки OLED, відкинуті через повну чергу Display */
 static volatile uint32_t g_unexp_ign  = 0U;
 static uint32_t g_btn_accepted  = 0U;
 static uint32_t g_btn_debounced = 0U;
@@ -311,7 +312,7 @@ void bsp_perf_reset(void) {
     perf_period_init(&g_per_tick, "tick", g_period_ms * 1000U);
     g_btn_accepted = 0U; g_btn_debounced = 0U;
     g_mpu_err = 0U; g_bus_err = 0U;
-    g_lost_lines = 0U; g_lost_btn = 0U; g_unexp_ign = 0U;
+    g_lost_lines = 0U; g_lost_btn = 0U; g_lost_snap = 0U; g_unexp_ign = 0U;
     for (uint8_t p = 1U; p <= QF_MAX_ACTIVE; p++) { l_qMax[p] = 0U; }
     g_stats_reset_ms = platform_tick_ms();
     g_uart_rx_base = platform_uart_rx_bytes();
@@ -377,7 +378,7 @@ void bsp_print_stats(void) {
     snprintf(line, sizeof(line), "TICKPHASE n=%lu min_us=%ld max_us=%ld\r\n",
              (unsigned long)pn, (long)pmin, (long)pmax);
     bsp_uart_write(line);
-    snprintf(line, sizeof(line), "GUARD zone_us=20 hits=%lu\r\n",
+    snprintf(line, sizeof(line), "GUARD zone_us=50 hits=%lu\r\n",
              (unsigned long)platform_perf_guard_hits());
     bsp_uart_write(line);
     snprintf(line, sizeof(line), "UART rx_bytes=%lu ore=%lu\r\n",
@@ -445,8 +446,8 @@ void bsp_print_qstat(void) {
                  (unsigned)QF_getPoolFree(k), (unsigned)QF_getPoolUse(k));
         bsp_uart_write(line);
     }
-    snprintf(line, sizeof(line), "LOST lines=%lu btn=%lu\r\n",
-             (unsigned long)g_lost_lines, (unsigned long)g_lost_btn);
+    snprintf(line, sizeof(line), "LOST lines=%lu btn=%lu snap=%lu\r\n",
+             (unsigned long)g_lost_lines, (unsigned long)g_lost_btn, (unsigned long)g_lost_snap);
     bsp_uart_write(line);
 }
 
@@ -500,6 +501,7 @@ void bsp_stat_i2c_wait(uint32_t wait_us, uint32_t rt_us) {
 void bsp_period_mark(uint32_t now_us) { perf_period_mark(&g_per_tick, now_us); }
 void bsp_inc_mpu_err(void) { g_mpu_err++; }
 void bsp_inc_bus_err(void) { g_bus_err++; }
+void bsp_inc_lost_snap(void) { g_lost_snap++; }
 void bsp_inc_unexp_ignored(void) { g_unexp_ign++; }
 void bsp_set_defer_min(uint8_t m) { l_deferMin = m; }
 
