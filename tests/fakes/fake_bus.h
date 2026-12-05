@@ -5,7 +5,7 @@
 #include "bus_if.h"
 
 #define FAKE_I2C_MAX_LOG 64U
-#define FAKE_UART_BUF_SZ 1024U
+#define FAKE_UART_BUF_SZ 2048U
 
 typedef enum
 {

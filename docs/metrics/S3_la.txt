@@ -1,0 +1,64 @@
+LAFILE wokwi.vcd edges D3=41 D5=9650 D7=1605
+LAWINDOW log=S3.log fw=3ffb3d9 from_ms=36895 to_ms=144945 (108.0 s)
+LA name=tick_width n=540 min_us=98736.7 avg_us=106529.5 max_us=200427.3
+LA name=tick_period n=539 min_us=199439.4 avg_us=199995.9 max_us=200538.3
+LA name=tick_jitter n=539 min_us=-560.6 max_us=538.3 missed=0
+LA tick_jitter_min at_ms=53396.781 jitter_us=-560.6
+LA tick_jitter_min at_ms=106195.649 jitter_us=-132.2
+LA tick_jitter_min at_ms=140394.951 jitter_us=-83.9
+LA tick_jitter_max at_ms=53197.342 jitter_us=538.3
+LA tick_jitter_max at_ms=105995.782 jitter_us=107.9
+LA tick_jitter_max at_ms=140195.035 jitter_us=72.9
+LA name=tick_long count=540 (ширина > 5 мс — тік з перемальовуванням OLED)
+NOTE D5: початковий рівень у VCD не 1 (до першої зміни рівень невідомий) — натискання до першого відпускання не враховане
+PRESS t_ms=48705.907 hold_ms=435.6 react_us=95957.1
+PRESS t_ms=49414.147 hold_ms=477.3 react_us=187721.6
+PRESS t_ms=50114.212 hold_ms=401.9 react_us=87645.2
+PRESS t_ms=50705.557 hold_ms=561.1 react_us=96307.9
+PRESS t_ms=51539.383 hold_ms=110.5 react_us=62429.3
+PRESS t_ms=51822.982 hold_ms=969.0 react_us=178833.0
+PRESS t_ms=52897.739 hold_ms=143.9 react_us=104079.6
+PRESS t_ms=53097.707 hold_ms=752.3 react=NONE
+PRESS t_ms=54089.430 hold_ms=85.4 react=NONE
+PRESS t_ms=54414.182 hold_ms=126.9 react=NONE
+PRESS t_ms=54689.235 hold_ms=685.7 react_us=112505.9
+PRESS t_ms=55914.399 hold_ms=585.2 react_us=87358.2
+PRESS t_ms=57047.527 hold_ms=560.4 react_us=154172.9
+PRESS t_ms=58205.714 hold_ms=502.6 react_us=195955.0
+PRESS t_ms=59264.341 hold_ms=468.7 react_us=137340.4
+PRESS t_ms=60272.318 hold_ms=526.9 react_us=129319.4
+PRESS t_ms=61330.422 hold_ms=627.4 react_us=71219.0
+PRESS t_ms=62097.192 hold_ms=360.2 react_us=104409.0
+PRESS t_ms=62630.339 hold_ms=726.6 react_us=171234.9
+PRESS t_ms=63479.966 hold_ms=951.9 react_us=121587.3
+PRESS t_ms=67305.020 hold_ms=693.9 react_us=96489.0
+PRESS t_ms=68479.847 hold_ms=718.4 react_us=121603.7
+PRESS t_ms=74413.301 hold_ms=468.7 react_us=188042.9
+PRESS t_ms=77354.843 hold_ms=377.0 react_us=46431.7
+PRESS t_ms=78038.021 hold_ms=427.1 react_us=163240.4
+PRESS t_ms=78812.904 hold_ms=385.8 react_us=188337.9
+PRESS t_ms=79554.303 hold_ms=110.2 react_us=46921.2
+PRESS t_ms=79804.396 hold_ms=110.6 react=NONE
+PRESS t_ms=79987.816 hold_ms=109.8 react_us=13411.1
+PRESS t_ms=80171.089 hold_ms=102.4 react=NONE
+PRESS t_ms=80337.856 hold_ms=676.3 react=NONE
+PRESS t_ms=81470.499 hold_ms=127.2 react=NONE
+PRESS t_ms=81653.927 hold_ms=110.5 react=NONE
+PRESS t_ms=82162.202 hold_ms=169.1 react_us=38984.5
+PRESS t_ms=82637.183 hold_ms=835.3 react_us=163970.0
+PRESS t_ms=84328.513 hold_ms=677.3 react_us=72620.3
+PRESS t_ms=85620.067 hold_ms=768.6 react_us=181069.7
+PRESS t_ms=88127.820 hold_ms=719.1 react_us=73223.0
+PRESS t_ms=90661.473 hold_ms=635.2 react_us=139527.5
+PRESS t_ms=94094.460 hold_ms=643.6 react_us=106453.1
+PRESS t_ms=96326.554 hold_ms=510.3 react_us=74332.8
+PRESS t_ms=97784.739 hold_ms=444.1 react_us=16115.6
+PRESS t_ms=101226.313 hold_ms=410.7 react_us=174460.5
+PRESS t_ms=103134.304 hold_ms=435.1 react_us=66467.8
+PRESS t_ms=104442.368 hold_ms=443.8 react_us=158345.1
+PRESS t_ms=108159.036 hold_ms=802.3 react_us=41601.3
+PRESS t_ms=127479.496 hold_ms=93.9 react=NONE
+PRESS t_ms=128745.701 hold_ms=135.8 react_us=54500.2
+PRESS t_ms=133812.468 hold_ms=143.8 react=NONE
+PRESS t_ms=134804.270 hold_ms=302.2 react_us=195840.3
+LA name=btn_led n=40 min_us=13411.1 avg_us=113001.6 max_us=195955.0 missed=10

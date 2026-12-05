@@ -15,13 +15,17 @@ PROD_SRCS := \
 	../firmware/Devices/Src/ldr.c \
 	../firmware/App/Src/recorder.c \
 	../firmware/App/Src/cli.c \
-	../firmware/App/Src/selftest.c
+	../firmware/App/Src/selftest.c \
+	../firmware/App/Src/perf_stats.c \
+	../firmware/App/Src/evt_log.c
 
 TEST_SRCS := \
 	unity/unity.c \
 	fakes/fake_bus.c \
 	test_devices.c \
 	test_app.c \
+	test_perf.c \
+	test_evt.c \
 	test_main.c
 
 PROD_OBJS := $(addprefix $(BUILD_DIR)/,$(notdir $(PROD_SRCS:.c=.o)))

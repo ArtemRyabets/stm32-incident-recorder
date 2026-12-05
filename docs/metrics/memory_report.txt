@@ -1,0 +1,98 @@
+docker run --rm -v "C:/Users/Cyberion/Desktop/Labs/stm32-incident-recorder:/workspace" -w /workspace  stm32-build sh -c "tr -d '\r' < tools/mem_report.sh | sh"
+=== FW git: 20ee9a1 ===
+
+=== 1. Регіони пам'яті (як --print-memory-usage) ===
+   text	   data	    bss	    dec	    hex	filename
+  27716	    120	   4784	  32620	   7f6c	firmware/build/firmware.elf
+
+=== 2. Секції ===
+section               size        addr
+.isr_vector            192   134217728
+.text                23656   134217920
+.rodata               3852   134241576
+.data                  120   536870912
+.bss                  2220   536871032
+._user_heap_stack     2564   536873252
+Total               433900
+
+=== 3. Модулі (об'єктні файли, верхня оцінка через --gc-sections), 15 найбільших за dec ===
+    822	      0	      0	    822	    336	firmware/build/stm32c0xx_hal_exti.o
+    866	      0	      0	    866	    362	firmware/build/stm32c0xx_hal_gpio.o
+    911	      0	      0	    911	    38f	firmware/build/selftest.o
+    928	      0	      0	    928	    3a0	firmware/build/stm32c0xx_hal_rcc_ex.o
+   1176	      0	      0	   1176	    498	firmware/build/stm32c0xx_hal_flash_ex.o
+   1032	      8	    241	   1281	    501	firmware/build/platform_perf.o
+   1375	      0	      0	   1375	    55f	firmware/build/ssd1306.o
+   1520	      0	      0	   1520	    5f0	firmware/build/stm32c0xx_hal_uart_ex.o
+   1714	      0	      0	   1714	    6b2	firmware/build/stm32c0xx_hal_dma.o
+   1820	      0	      0	   1820	    71c	firmware/build/stm32c0xx_hal_rcc.o
+   2752	      0	      0	   2752	    ac0	firmware/build/cli.o
+   4616	      0	      0	   4616	   1208	firmware/build/stm32c0xx_hal_adc.o
+   3803	      0	   1905	   5708	   164c	firmware/build/main.o
+   9246	      0	      0	   9246	   241e	firmware/build/stm32c0xx_hal_uart.o
+  14650	      0	      0	  14650	   393a	firmware/build/stm32c0xx_hal_i2c.o
+
+=== 4. Найбільші символи (усі) ===
+134235548 00000304 T HAL_RCCEx_PeriphCLKConfig
+134220148 00000314 T _printf_common
+536872012 00000360 b g_rec
+134240924 00000372 T HAL_I2C_Master_Receive
+134235072 00000388 T HAL_RCC_ClockConfig
+134222368 00000406 T __udivmoddi4
+134235852 00000444 T HAL_GPIO_Init
+134236424 00000456 T UART_SetConfig
+134223500 00000464 t app_on_stats
+134231992 00000504 T selftest_run
+134227492 00000516 T platform_perf_now_us
+536871188 00000524 b g_evt
+134219576 00000572 T _svfiprintf_r
+134219576 00000572 T _svfprintf_r
+134237948 00000576 T HAL_ADC_Init
+134238716 00000640 T HAL_ADC_ConfigChannel
+134220464 00000648 T _printf_i
+134234280 00000700 T HAL_RCC_OscConfig
+134230856 00000796 t cli_exec
+134224512 00001244 T main
+
+=== 5. Найбільші змінні в RAM (.bss / .data) ===
+536871972 00000040 b g_per_tick
+536872752 00000084 B hi2c1
+536871096 00000092 b g_cli
+536870916 00000096 d impure_data
+536872652 00000100 B hadc1
+536872836 00000148 B huart2
+536871780 00000192 b g_oled
+536873012 00000192 b s_glog
+536872012 00000360 b g_rec
+536871188 00000524 b g_evt
+
+=== 6. Статична оцінка стека (-fstack-usage), 15 найбільших кадрів ===
+Core/Src/main.c:653:13:MX_GPIO_Init	56	static
+Platform/Src/platform_io.c:7:6:platform_io_init	56	static
+App/Src/cli.c:221:10:cli_poll	64	static
+Core/Src/stm32c0xx_hal_msp.c:158:6:HAL_I2C_MspInit	64	static
+Core/Src/stm32c0xx_hal_msp.c:85:6:HAL_ADC_MspInit	64	static
+App/Src/evt_log.c:50:6:evt_log_dump	96	static
+App/Src/selftest.c:81:14:selftest_diag_nack	120	static
+Core/Src/main.c:217:16:app_on_command	144	static
+Devices/Src/ssd1306.c:145:14:ssd1306_clear	152	static
+App/Src/cli.c:53:13:cli_print_log	192	static
+Devices/Src/ssd1306.c:173:14:ssd1306_draw_line	192	static
+Core/Src/main.c:147:13:app_on_stats	240	static
+App/Src/selftest.c:13:9:selftest_run	248	static
+App/Src/cli.c:78:13:cli_exec	280	static
+Core/Src/main.c:273:5:main	328	static
+
+=== 7. Heap: чи потрапили malloc / _sbrk у прошивку (після --gc-sections) ===
+134221400 00000192 T _free_r
+134221592 00000196 T _malloc_r
+134237876 00000072 T _sbrk
+HEAP: функції виділення пам'яті присутні у прошивці
+--- хто посилається на _malloc_r (таблиця перехресних посилань map-файла) ---
+_malloc_r                                         /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-mallocr.o)
+                                                  /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-reallocr.o)
+                                                  /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-svfprintf.o)
+_malloc_usable_size_r                             /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-msizer.o)
+                                                  /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-reallocr.o)
+_open                                             build/syscalls.o
+_printf_common                                    /usr/lib/gcc/arm-none-eabi/10.3.1/../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a(lib_a-nano-vfprintf_i.o)

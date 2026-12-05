@@ -1,0 +1,7 @@
+BURST cmd='status' count=8 sent_bytes=56 wire_time_ms=4.86
+--- відповідь прошивки ---
+sttus
+Unknown command. Type 'help'.
+s
+Unknown command. Type 'help'.
+--- кінець; відповідей 'status' у потоці: 0 з 8 ---

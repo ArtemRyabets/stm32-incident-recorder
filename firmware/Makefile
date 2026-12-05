@@ -38,12 +38,16 @@ BUILD_DIR = build
 USER_SOURCES = \
 Platform/Src/platform_i2c.c \
 Platform/Src/platform_io.c \
+Platform/Src/platform_perf.c \
+Platform/Src/platform_mem.c \
 Devices/Src/mpu6050.c \
 Devices/Src/ssd1306.c \
 Devices/Src/ldr.c \
 App/Src/recorder.c \
 App/Src/cli.c \
-App/Src/selftest.c
+App/Src/selftest.c \
+App/Src/perf_stats.c \
+App/Src/evt_log.c
 
 # C sources
 C_SOURCES = \
@@ -126,7 +130,11 @@ AS_DEFS =
 # C defines
 C_DEFS =  \
 -DUSE_HAL_DRIVER \
--DSTM32C031xx
+-DSTM32C031xx \
+
+FW_GIT_HASH := $(shell git -c safe.directory='*' rev-parse --short HEAD 2>/dev/null || echo unknown)
+FW_GIT_DIRTY := $(shell git -c safe.directory='*' -c core.autocrlf=true diff --quiet HEAD -- . 2>/dev/null || echo -dirty)
+C_DEFS += -DFW_GIT_HASH=\"$(FW_GIT_HASH)$(FW_GIT_DIRTY)\"
 
 
 # AS includes
@@ -148,6 +156,8 @@ C_INCLUDES =  \
 ASFLAGS = $(MCU) $(AS_DEFS) $(AS_INCLUDES) $(OPT) -Wall -fdata-sections -ffunction-sections
 
 CFLAGS += $(MCU) $(C_DEFS) $(C_INCLUDES) $(OPT) -Wall -fdata-sections -ffunction-sections
+# ЛР3, §5.4: статична оцінка стека — файл .su з кадром кожної функції
+CFLAGS += -fstack-usage
 
 ifeq ($(DEBUG), 1)
 CFLAGS += -g -gdwarf-2
@@ -167,7 +177,7 @@ LDSCRIPT = STM32C031xx_FLASH.ld
 # libraries
 LIBS = -lc -lm -lnosys 
 LIBDIR = 
-LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections
+LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections -Wl,--print-memory-usage
 
 # default action: build all
 all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET).bin
@@ -179,7 +189,7 @@ all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET
 # list of objects
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(C_SOURCES:.c=.o)))
 USER_OBJECTS = $(addprefix $(BUILD_DIR)/,$(notdir $(USER_SOURCES:.c=.o)))
-$(USER_OBJECTS): CFLAGS += -Wall -Wextra
+$(USER_OBJECTS): CFLAGS += -Wall -Wextra -Wstack-usage=512
 vpath %.c $(sort $(dir $(C_SOURCES)))
 # list of ASM program objects
 OBJECTS += $(addprefix $(BUILD_DIR)/,$(notdir $(ASM_SOURCES:.s=.o)))

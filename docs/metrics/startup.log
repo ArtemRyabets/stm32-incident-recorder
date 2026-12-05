@@ -1,0 +1,14 @@
+
+=== STM32 Incident Recorder (v3.0 superloop) FW git=3ffb3d9 ===
+[SELFTEST] BEGIN
+[SELFTEST] MPU6050 id=0x68 raw=(0,0,16384) mag_mg=1000 status=PASS
+[SELFTEST] SSD1306 addr=0x3C status=PASS
+[SELFTEST] LDR raw=1001 mv=806 pct=24 status=PASS
+[SELFTEST] RESULT=PASS
+[BOOT] MPU=0x68 | State=DISARMED | Type 'help' or press BTN
+
+--- Вимірювання за аналізатором (PulseView, wokwi.vcd, курсори від t = 0) ---
+Перший імпульс D6 (АЦП, самоперевірка LDR): 792.47 мс
+Перший підйом D7 (перший тік, система готова): 1199.50 мс
+Другий підйом D7: 1397.39 мс
+Перший інтервал D7-D7: 197.89 мс (період 200 мс, відхилення -2.11 мс)

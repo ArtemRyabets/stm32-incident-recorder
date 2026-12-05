@@ -1,0 +1,119 @@
+=== STM32 Incident Recorder (v3.0 superloop) FW git=3ffb3d9 ===
+[SELFTEST] BEGIN
+[SELFTEST] MPU6050 id=0x68 raw=(0,0,16384) mag_mg=1000 status=PASS
+[SELFTEST] SSD1306 addr=0x3C status=PASS
+[SELFTEST] LDR raw=999 mv=805 pct=24 status=PASS
+[SELFTEST] RESULT=PASS
+[BOOT] MPU=0x68 | State=DISARMED | Type 'help' or press BTN
+start reset
+Unknown command. Type 'help'.
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+[STATE] DISARMED -> ARMED
+[ALERT #1] t=48396 ms | TRIG=SHOCK | dACC=6553 | LDR=999
+ack
+OK: ALERT acknowledged -> ARMED
+status
+State=ARMED | Events=1 | t=87757 ms
+Sensors: ACC=(0,0,16384) dACC=0 | LDR=999 (base=999)
+Thresholds: shock=4000 | light=300
+[ALERT #2] t=106694 ms | TRIG=LIGHT | dACC=0 | LDR=32
+ack
+OK: ALERT acknowledged -> ARMED
+log
+=== Incident Log (2 stored / 2 total) ===
+  #1 | t=48396 ms | TRIG=SHOCK | dACC=6553 | LDR=999
+  #2 | t=106694 ms | TRIG=LIGHT | dACC=0 | LDR=32
+[STATE] ARMED -> DISARMED
+stats
+RUN fw=3ffb3d9 t_ms=158356 since_reset_ms=141508 period_ms=200 fault_mpu=0 load_oled=0
+STAT name=cli n=35 min_us=108 avg_us=1423 max_us=16582
+STAT name=sensors n=706 min_us=1911 avg_us=1920 max_us=1965
+STAT name=rec n=706 min_us=53 avg_us=61 max_us=80
+STAT name=msg n=4 min_us=2954 avg_us=4647 max_us=6509
+STAT name=leds n=706 min_us=29 avg_us=30 max_us=37
+STAT name=oled n=706 min_us=1070 avg_us=6648 max_us=289317
+STAT name=tick n=706 min_us=3114 avg_us=8721 max_us=297858
+STAT name=loop n=1794445 min_us=43 avg_us=48 max_us=297967
+STAT name=perf_overhead n=100 min_us=19 avg_us=19 max_us=29
+STAT name=btn_accept n=2 min_us=150266 avg_us=159921 max_us=169576
+STAT name=btn_led n=2 min_us=153261 avg_us=162913 max_us=172566
+JIT name=tick period_us=200000 n=705 min_us=-234 max_us=97997 missed=0
+JITAT name=tick min_at_us=107191055 max_at_us=48694043
+LOAD window_us=1000000 n=141 last_pct=1 min_pct=1 max_pct=40
+PERF source=systick reads=3999930 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=158467 min_us=2 max_us=20
+GUARD zone_us=20 hits=30295
+UART rx_bytes=35 ore=0
+I2C mpu_err=0
+BTN edges=319 accepted=2 missed=0
+evt
+EVTLOG fw=3ffb3d9 n=64 dropped=12
+EVT t_us=56696142 name=oled_start
+EVT t_us=56793670 name=oled_done
+EVT t_us=56896150 name=oled_start
+EVT t_us=56993692 name=oled_done
+EVT t_us=57096176 name=oled_start
+EVT t_us=57193710 name=oled_done
+EVT t_us=57896150 name=oled_start
+EVT t_us=57993682 name=oled_done
+EVT t_us=58296091 name=oled_start
+EVT t_us=58393622 name=oled_done
+EVT t_us=58696091 name=oled_start
+EVT t_us=58793614 name=oled_done
+EVT t_us=59496091 name=oled_start
+EVT t_us=59593491 name=oled_done
+EVT t_us=59696187 name=oled_start
+EVT t_us=59793339 name=oled_done
+EVT t_us=60096122 name=oled_start
+EVT t_us=60193522 name=oled_done
+EVT t_us=60696122 name=oled_start
+EVT t_us=60793256 name=oled_done
+EVT t_us=72496113 name=oled_start
+EVT t_us=72593539 name=oled_done
+EVT t_us=106696063 name=alert
+EVT t_us=106702267 name=oled_start
+EVT t_us=106991160 name=oled_done
+EVT t_us=114393089 name=oled_start
+EVT t_us=114490194 name=oled_done
+EVT t_us=114593186 name=oled_start
+EVT t_us=114690327 name=oled_done
+EVT t_us=114793177 name=oled_start
+EVT t_us=114890313 name=oled_done
+EVT t_us=114993155 name=oled_start
+EVT t_us=115090272 name=oled_done
+EVT t_us=115193128 name=oled_start
+EVT t_us=115290242 name=oled_done
+EVT t_us=115393156 name=oled_start
+EVT t_us=115490289 name=oled_done
+EVT t_us=115593142 name=oled_start
+EVT t_us=115690259 name=oled_done
+EVT t_us=115793177 name=oled_start
+EVT t_us=115890320 name=oled_done
+EVT t_us=116193099 name=oled_start
+EVT t_us=116290218 name=oled_done
+EVT t_us=116393141 name=oled_start
+EVT t_us=116490286 name=oled_done
+EVT t_us=116593128 name=oled_start
+EVT t_us=116690242 name=oled_done
+EVT t_us=117193128 name=oled_start
+EVT t_us=117290244 name=oled_done
+EVT t_us=117593111 name=oled_start
+EVT t_us=117690230 name=oled_done
+EVT t_us=117993097 name=oled_start
+EVT t_us=118090220 name=oled_done
+EVT t_us=118593090 name=oled_start
+EVT t_us=118690204 name=oled_done
+EVT t_us=119593123 name=oled_start
+EVT t_us=119690242 name=oled_done
+EVT t_us=127993111 name=oled_start
+EVT t_us=128090469 name=oled_done
+EVT t_us=149423509 name=btn_press
+EVT t_us=149593085 name=btn_accept
+EVT t_us=149596075 name=led_update
+EVT t_us=149596075 name=oled_start
+EVT t_us=149695060 name=oled_done
+mem
+MEM stack_used=1400 stack_reserved=2048 heap_used=0 heap_reserved=512

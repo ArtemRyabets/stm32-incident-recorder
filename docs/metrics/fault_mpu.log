@@ -1,0 +1,74 @@
+=== STM32 Incident Recorder (v3.0 superloop) FW git=3ffb3d9 ===
+[SELFTEST] BEGIN
+[SELFTEST] MPU6050 id=0x68 raw=(0,0,16384) mag_mg=1000 status=PASS
+[SELFTEST] SSD1306 addr=0x3C status=PASS
+[SELFTEST] LDR raw=1001 mv=806 pct=24 status=PASS
+[SELFTEST] RESULT=PASS
+[BOOT] MPU=0x68 | State=DISARMED | Type 'help' or press BTN
+set shock 50000
+OK: shock_thresh=50000
+set light 4000
+OK: light_thresh=4000
+fault mpu on
+OK: fault mpu ON
+stats reset 
+OK: stats reset
+evt clear
+OK: event log cleared
+[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+[STATE] DISARMED -> ARMED
+[STATE] ARMED -> DISARMED
+[STATE] DISARMED -> ARMED
+stats
+RUN fw=3ffb3d9 t_ms=60398 since_reset_ms=28641 period_ms=200 fault_mpu=1 load_oled=0
+STAT name=cli n=20 min_us=108 avg_us=563 max_us=6389
+STAT name=sensors n=144 min_us=488 avg_us=494 max_us=532
+STAT name=rec n=144 min_us=53 avg_us=54 max_us=64
+STAT name=msg n=5 min_us=2959 avg_us=2959 max_us=2960
+STAT name=leds n=144 min_us=29 avg_us=30 max_us=36
+STAT name=oled n=144 min_us=1017 avg_us=5080 max_us=192851
+STAT name=tick n=144 min_us=1628 avg_us=5796 max_us=196404
+STAT name=loop n=368532 min_us=43 avg_us=47 max_us=196513
+STAT name=perf_overhead n=100 min_us=18 avg_us=19 max_us=29
+STAT name=btn_accept n=5 min_us=39088 avg_us=132869 max_us=189698
+STAT name=btn_led n=5 min_us=42083 avg_us=135864 max_us=192693
+JIT name=tick period_us=200000 n=143 min_us=-64 max_us=62 missed=0
+JITAT name=tick min_at_us=35396043 max_at_us=56796106
+LOAD window_us=1000000 n=28 last_pct=0 min_pct=0 max_pct=20
+PERF source=systick reads=1535157 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=60507 min_us=2 max_us=21
+GUARD zone_us=20 hits=11653
+UART rx_bytes=20 ore=0
+I2C mpu_err=144
+BTN edges=944 accepted=5 missed=3
+fault mpu off
+OK: fault mpu OFF
+stats reset
+OK: stats reset
+evt cleat
+Unknown command. Type 'help'.
+evt clear
+OK: event log cleared
+stats
+RUN fw=3ffb3d9 t_ms=104923 since_reset_ms=29558 period_ms=200 fault_mpu=0 load_oled=0
+STAT name=cli n=26 min_us=108 avg_us=567 max_us=6390
+STAT name=sensors n=148 min_us=1911 avg_us=1919 max_us=1926
+STAT name=rec n=148 min_us=55 avg_us=62 max_us=66
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=148 min_us=30 avg_us=30 max_us=30
+STAT name=oled n=148 min_us=1061 avg_us=1061 max_us=1062
+STAT name=tick n=148 min_us=3101 avg_us=3106 max_us=3108
+STAT name=loop n=385755 min_us=43 avg_us=46 max_us=6418
+STAT name=perf_overhead n=100 min_us=18 avg_us=18 max_us=29
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+JIT name=tick period_us=200000 n=147 min_us=-59 max_us=55 missed=0
+JITAT name=tick min_at_us=86396046 max_at_us=82796099
+LOAD window_us=1000000 n=29 last_pct=1 min_pct=1 max_pct=2
+PERF source=systick reads=2697504 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=105028 min_us=2 max_us=21
+GUARD zone_us=20 hits=20416
+UART rx_bytes=26 ore=0
+I2C mpu_err=0
+BTN edges=944 accepted=0 missed=0

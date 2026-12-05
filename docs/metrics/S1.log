@@ -1,0 +1,38 @@
+
+=== STM32 Incident Recorder (v3.0 superloop) FW git=3ffb3d9 ===
+[SELFTEST] BEGIN
+[SELFTEST] MPU6050 id=0x68 raw=(0,0,16384) mag_mg=1000 status=PASS
+[SELFTEST] SSD1306 addr=0x3C status=PASS
+[SELFTEST] LDR raw=999 mv=805 pct=24 status=PASS
+[SELFTEST] RESULT=PASS
+[BOOT] MPU=0x68 | State=DISARMED | Type 'help' or press BTN
+stats reset
+OK: stats reset
+evt clear
+OK: event log cleared
+stats
+RUN fw=3ffb3d9 t_ms=77831 since_reset_ms=69026 period_ms=200 fault_mpu=0 load_oled=0
+STAT name=cli n=16 min_us=108 avg_us=655 max_us=6404
+STAT name=sensors n=345 min_us=1910 avg_us=1924 max_us=1926
+STAT name=rec n=345 min_us=53 avg_us=54 max_us=65
+STAT name=msg n=0 min_us=0 avg_us=0 max_us=0
+STAT name=leds n=345 min_us=29 avg_us=29 max_us=30
+STAT name=oled n=345 min_us=1112 avg_us=1112 max_us=1113
+STAT name=tick n=345 min_us=3149 avg_us=3155 max_us=3167
+STAT name=loop n=900928 min_us=43 avg_us=46 max_us=6432
+STAT name=perf_overhead n=100 min_us=18 avg_us=19 max_us=29
+STAT name=btn_accept n=0 min_us=0 avg_us=0 max_us=0
+STAT name=btn_led n=0 min_us=0 avg_us=0 max_us=0
+JIT name=tick period_us=200000 n=344 min_us=-54 max_us=29 missed=0
+JITAT name=tick min_at_us=16796046 max_at_us=16996075
+LOAD window_us=1000000 n=69 last_pct=1 min_pct=1 max_pct=2
+PERF source=systick reads=2000593 glitches=0 glitch_max_us=0 glitch_isr=0
+TICKPHASE n=77935 min_us=2 max_us=3
+GUARD zone_us=20 hits=14932
+UART rx_bytes=16 ore=0
+I2C mpu_err=0
+BTN edges=0 accepted=0 missed=0
+evt
+EVTLOG fw=3ffb3d9 n=0 dropped=0
+mem
+MEM stack_used=1396 stack_reserved=2048 heap_used=0 heap_reserved=512
