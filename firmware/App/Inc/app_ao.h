@@ -18,16 +18,23 @@
 #define BSP_TICKS_PER_SEC ((uint32_t)APP_TICK_RATE_HZ)
 #define MS_TO_TICKS(ms_)  ((QTimeEvtCtr)((((uint32_t)(ms_) * BSP_TICKS_PER_SEC) + 999U) / 1000U))
 
-#define AO_PRIO_BUS        6U
-#define AO_PRIO_CONTROLLER 5U
+/* Bus як власник шини стоїть вище за всіх своїх клієнтів (Sensor, Console,
+ * Display), п. 5.8. Controller не є клієнтом Bus, тому стоїть вище за стелю
+ * шини: обмін на шині не затримує реакцію на кнопку (трасування ЛР5:
+ * при Bus = 6 кнопка чекала кінця обміну OLED до 11 мс). */
+#define AO_PRIO_CONTROLLER 6U
+#define AO_PRIO_BUS        5U
 #define AO_PRIO_SENSOR     4U
 #define AO_PRIO_CONSOLE    3U
 #define AO_PRIO_HOG        2U
 #define AO_PRIO_DISPLAY    1U
 
-#define OLED_CHUNK_BYTES   16U
+/* Запис у Wokwi коштує ~0,65 мс на байт (затримка драйвера ЛР2). Блок
+ * 16 байт займав Bus на 11,2 мс, і тік Sensor чекав його кінця (±11 мс).
+ * Блок 4 байти (5 з керуючим) обмежує один обмін ~3,3 мс. */
+#define OLED_CHUNK_BYTES   4U
 #define LINE_EVT_MAX       72U  /* найдовший рядок ЛР3-ЛР4: [ALERT ...] і рядок журналу, 62-66 символів */
-#define BUS_REQ_DATA_MAX   20U
+#define BUS_REQ_DATA_MAX   8U   /* найбільший запис: команда вікна OLED, 7 байт */
 
 enum AppSignals {
     /* Published signals (< MAX_PUB_SIG) */
