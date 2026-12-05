@@ -1,0 +1,16 @@
+digraph Sensor {
+  compound=true; fontname="DejaVu Sans"; node [fontname="DejaVu Sans", shape=box, style=rounded, fontsize=10]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="AO Sensor (пріоритет 4) — ієрархічна машина станів"; labelloc=t;
+  init [shape=point];
+  subgraph cluster_active { label="Sensor_active\nSENSOR_SET_PERIOD / перезапуск tickTe\nSENSOR_SET_FAULT / faultMpu = b0"; style=rounded;
+    idle [label="Sensor_idle\nSENSOR_TICK / джитер; BUS_REQ(MPU) → Bus\nBUS_DONE / ігнорується (пізня відповідь, п. 9.3.6)"];
+    reading [label="Sensor_reading\nSENSOR_TICK / ігнорується (попередній обмін триває)"];
+    fault [label="Sensor_fault\nentry / \"[FAULT] MPU6050 not responding\"; arm retryTe 100 мс\nexit / disarm retryTe\nSENSOR_TICK / лише LDR і джитер\nSENSOR_RETRY / BUS_REQ(MPU) → Bus"];
+  }
+  init -> idle [label="/ arm tickTe (period)"];
+  idle -> reading [label="SENSOR_TICK"];
+  reading -> idle [label="BUS_DONE [OK] / PUBLISH SAMPLE_READY"];
+  reading -> idle [label="BUS_DONE [помилка, errRun < ліміт]"];
+  reading -> fault [label="BUS_DONE [помилка, errRun ≥ ліміт]"];
+  fault -> idle [label="BUS_DONE [OK] / \"[FAULT] MPU6050 recovered\""];
+}

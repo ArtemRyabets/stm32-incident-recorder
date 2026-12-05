@@ -1,0 +1,14 @@
+digraph SeqS3 {
+  fontname="DejaVu Sans"; node [fontname="DejaVu Sans", fontsize=10, shape=box, style=rounded]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="Діаграма послідовності фрагмента S3 (load oled on), за трасуванням `trace` прошивки ЛР5, мкс від тіку Sensor"; labelloc=t;
+  rankdir=TB;
+  a [label="t=0: тік → SENSOR_TICK; Sensor (4) витісняє IDLE, BUS_REQ(MPU)"];
+  b [label="t=+0.2 мс: Bus (5) витісняє Sensor, читання MPU 1.8 мс, BUS_DONE → Sensor"];
+  c [label="t=+2.0 мс: Sensor публікує SAMPLE_READY → Controller (6) витісняє Sensor"];
+  d [label="t=+2.7 мс: Controller: rec_step(), світлодіоди, OLED_SNAP → Display"];
+  e [label="t=+3.1 мс: Sensor завершує крок; Display (1) отримує BUS_DONE, BUS_REQ(блок 4 Б)"];
+  f [label="t=+3.4 мс: Bus (5) витісняє Display, обмін 3.3 мс, BUS_DONE → Display"];
+  g [label="… Display ↔ Bus з кроком ≈ 3.9 мс; рядок OLED ≈ 130 мс (33 обміни) …"];
+  h [label="BTN_PRESS (EXTI) у будь-який момент: Controller (6) витісняє і Bus, і Display;\nbtn_accept max 0.78 мс (S3)"];
+  a -> b -> c -> d -> e -> f -> g; h -> g [style=dashed, label="витіснення"];
+}

@@ -1,0 +1,11 @@
+digraph Bus {
+  rankdir=LR; fontname="DejaVu Sans"; node [fontname="DejaVu Sans", shape=box, style=rounded, fontsize=10]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="AO Bus (пріоритет 5) — власник шини I²C"; labelloc=t;
+  init [shape=point];
+  serving [label="Bus_serving\nBUS_REQ / bsp_i2c_xfer(); BUS_DONE → replyTo\nBUS_SET_FAULT / injectFault = b0"];
+  fault [label="Bus_fault\nentry / bsp_i2c_recover(); \"[BUS] fault -> recovering\"; arm recoverTe 10 мс\nexit / disarm recoverTe; errRun = 0\nBUS_REQ / одразу BUS_DONE(BUS_ERR_IO)\nBUS_SET_FAULT / injectFault = b0"];
+  init -> serving;
+  serving -> fault [label="BUS_REQ [помилка і ++errRun ≥ 3]"];
+  fault -> serving [label="BUS_RECOVER [injectFault == 0] /\nbsp_i2c_recover(); \"[BUS] recovered\""];
+  fault -> fault [label="BUS_RECOVER [injectFault ≠ 0]"];
+}

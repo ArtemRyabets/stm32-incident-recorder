@@ -1,0 +1,17 @@
+digraph Controller {
+  compound=true; fontname="DejaVu Sans"; node [fontname="DejaVu Sans", shape=box, style=rounded, fontsize=10]; edge [fontname="DejaVu Sans", fontsize=9];
+  label="AO Controller (пріоритет 6) — ієрархічна машина станів (FR-1, FR-2, FR-4, FR-5)"; labelloc=t;
+  init [shape=point];
+  subgraph cluster_active { label="Ctrl_active\nSAMPLE_READY / rec_step(); світлодіоди; OLED_SNAP → Display (POST_X, запас 1)\nCMD_REC(status/log/clear) / відповідь у Console"; style=rounded;
+    disarmed [label="Ctrl_disarmed\nentry / rec_disarm(); світлодіоди; OLED_SNAP"];
+    subgraph cluster_guarded { label="Ctrl_guarded\nCMD_REC(disarm) → disarmed\nCMD_REC(arm) / rec_arm() → armed"; style=rounded;
+      armed [label="Ctrl_armed\nentry / світлодіоди; OLED_SNAP"];
+      alert [label="Ctrl_alert\nentry / \"[ALERT #n] ...\"; світлодіоди; OLED_SNAP\nSAMPLE_READY / лише оновлення значень"];
+    }
+  }
+  init -> disarmed [label="/ subscribe(SAMPLE_READY)"];
+  disarmed -> armed [label="BTN_PRESS [антибрязкіт 250 мс] / rec_arm()\nCMD_REC(arm) / rec_arm()"];
+  armed -> disarmed [label="BTN_PRESS [антибрязкіт] / [STATE]"];
+  armed -> alert [label="SAMPLE_READY [поріг SHOCK/LIGHT] /\nзапис у журнал; PUBLISH ALARM"];
+  alert -> armed [label="BTN_PRESS [антибрязкіт] / rec_ack()\nCMD_REC(ack) / rec_ack()"];
+}
